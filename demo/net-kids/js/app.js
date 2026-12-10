@@ -553,6 +553,7 @@ function renderRobo() {
   const min = (Date.now() - roboLastRun.getTime()) / 60000;
   el.roboStatus.textContent = erro ? "Robô: com erro" : `Robô: ${quandoRelativo(roboLastRun.toISOString())}`;
   el.roboStatus.className = `pill robo ${erro || min > 20 ? "off" : "on"}`;
+  if (familiaAtual) renderCabecalho();
   el.roboStatus.title = erro ? `Último erro: ${erro}` : "Robô que aprova dispositivos e envia e-mails (roda a cada 5 min)";
 }
 
@@ -599,7 +600,7 @@ function renderDispositivos() {
         : cortada
           ? `<span class="chip chip-cut"><svg><use href="#i-wifi-off"/></svg>Internet cortada${escapeHtml(volta)}</span>`
           : `<span class="chip chip-free"><svg><use href="#i-wifi"/></svg>Internet liberada</span>`;
-      return `<article class="dev ${cortada ? "is-cut" : ""}">
+      return `<article class="dev ${cortada ? "is-cut" : ""} ${abertos.has(d.id) ? "aberto" : ""}" data-dev="${escapeHtml(d.id)}" title="Clique para ver o gráfico de alertas">
         <div class="dev-body">
           <div class="dev-top">
             <span class="dev-ico"><svg><use href="#i-${d.platform === "android" ? "phone" : "laptop"}"/></svg></span>
@@ -609,6 +610,7 @@ function renderDispositivos() {
               <span class="online ${st.cls}"><span class="dot ${st.cls}"></span>${escapeHtml(st.txt)}</span>
             </div>
           </div>
+          ${linhaNumeros(d)}
           <div class="dev-state">${chip}</div>
           ${d.protecao && d.protecao !== "ok" ? `<div class="dev-warn"><svg><use href="#i-alert"/></svg>${escapeHtml(NOMES_PROTECAO[d.protecao] ?? d.protecao)}</div>` : ""}
           ${cortada
@@ -621,6 +623,7 @@ function renderDispositivos() {
                   <button type="submit" aria-label="Cortar por esse tempo"><svg><use href="#i-arrow"/></svg></button>
                 </form>
               </div>`}
+          ${miniGrafico(d)}
         </div>
       </article>`;
     }).join("");
@@ -990,11 +993,7 @@ function renderInicio() {
   document.getElementById("h-graves").textContent = graves;
   document.getElementById("h-risco").textContent = risco;
 
-  const resumo = pedidos.length ? `${pedidos.length} aparelho(s) esperando sua aprovação.`
-    : graves ? `${graves} alerta(s) grave(s) no período. Vale dar uma olhada.`
-    : cortados ? `${cortados} aparelho(s) com a internet cortada.`
-    : dispositivos.length ? "Tudo tranquilo por aqui." : "Vamos conectar o primeiro aparelho.";
-  document.getElementById("h-resumo").textContent = resumo;
+  renderCabecalho();
 
   const recentes = [...todosAlertas].sort((x, y) => (y.createdAt ?? "").localeCompare(x.createdAt ?? "")).slice(0, 5);
   document.getElementById("h-recentes").innerHTML = recentes.length ? recentes.map((a) => `
@@ -1007,57 +1006,68 @@ function renderInicio() {
       <span class="row-meta">${a.createdAt ? escapeHtml(quandoRelativo(a.createdAt)) : ""}</span>
     </div>`).join("") : `<p class="empty">Nenhum alerta no período. 👍</p>`;
 
-  renderFilhos();
   renderDiasInicio();
   document.querySelectorAll('[data-badge="alertas"]').forEach((b) => { b.textContent = graves; b.classList.toggle("hidden", !graves); });
   document.querySelectorAll('[data-badge="sites"]').forEach((b) => { b.textContent = risco; b.classList.toggle("hidden", !risco); });
 }
 
-// --- por filho (tela inicial) ---
-function renderFilhos() {
-  const alvo = document.getElementById("filhos-list");
-  const ids = [...new Set(dispositivos.map((d) => d.childId).filter(Boolean))].sort((a, b) => nomeFilho(a).localeCompare(nomeFilho(b)));
-  if (!ids.length) { alvo.innerHTML = `<p class="empty card">Nenhum filho com aparelho ainda.</p>`; return; }
+// --- cabeçalho: data, robô, sinal dos aparelhos, atualização ---
+let painelAtualizadoEm = null;
+function renderCabecalho() {
+  painelAtualizadoEm = new Date();
+  const agora = new Date();
+  document.getElementById("h-agora").textContent = agora.toLocaleDateString("pt-BR", { weekday: "short", day: "2-digit", month: "short" }).replace(/\./g, "") + " · " + horaCurta(agora.toISOString());
+  const robo = document.getElementById("h-robo"), roboChip = document.getElementById("h-robo-chip");
+  if (!roboLastRun) { robo.textContent = "Robô: não instalado"; roboChip.className = "info-chip off"; }
+  else {
+    const min = (Date.now() - roboLastRun.getTime()) / 60000;
+    robo.textContent = roboErro ? "Robô: com erro" : `Robô verificou ${quandoRelativo(roboLastRun.toISOString())}`;
+    roboChip.className = `info-chip ${roboErro || min > 20 ? "off" : "on"}`;
+  }
+  const online = dispositivos.filter((d) => statusDispositivo(d).cls === "on").length;
+  const ultimo = dispositivos.reduce((m, d) => Math.max(m, d.lastSeen?.toMillis?.() ?? 0), 0);
+  document.getElementById("h-sinal").textContent = dispositivos.length
+    ? `${online} de ${dispositivos.length} online${ultimo ? ` · último sinal ${quandoRelativo(new Date(ultimo).toISOString())}` : ""}`
+    : "nenhum aparelho";
+  document.getElementById("h-atualizado").textContent = `Painel atualizado às ${horaCurta(painelAtualizadoEm.toISOString())}`;
+}
+setInterval(() => { if (familiaAtual) renderCabecalho(); }, 60000);
+
+// --- números do filho no cartão do aparelho + mini gráfico ao destacar ---
+const abertos = new Set();
+function numerosFilho(childId) {
   const semana = Date.now() - 7 * 86400000;
-  alvo.innerHTML = ids.map((id) => {
-    const aps = dispositivos.filter((d) => d.childId === id);
-    const online = aps.filter((d) => statusDispositivo(d).cls === "on").length;
-    const cortados = aps.filter((d) => estadoInternet(d).pedido === "cortada").length;
-    const alertas = todosAlertas.filter((a) => a.childId === id && a.createdAt && new Date(a.createdAt).getTime() >= semana);
-    const graves = alertas.filter((a) => gravidade(a) >= GRAVE_MIN).length;
-    const risco = sites.filter((x) => (x.selo === "perigoso" || x.selo === "improprio") && Array.isArray(x.filhos) && x.filhos.includes(id)).length;
-    // mini gráfico: alertas dos últimos 7 dias
-    const base = new Date(); base.setHours(0, 0, 0, 0);
-    const dias = Array.from({ length: 7 }, (_, i) => { const d = new Date(base); d.setDate(base.getDate() - (6 - i)); return d; });
-    const cont = dias.map((d) => alertas.filter((a) => { const x = new Date(a.createdAt); x.setHours(0, 0, 0, 0); return x.getTime() === d.getTime(); }).length);
-    const max = Math.max(1, ...cont);
-    const todosCortados = cortados === aps.length;
-    return `<article class="filho">
-      <div class="filho-top">
-        <span class="filho-av">${escapeHtml(nomeFilho(id).slice(0, 1).toUpperCase())}</span>
-        <div class="dev-id">
-          <div class="dev-name">${escapeHtml(nomeFilho(id))}</div>
-          <div class="dev-sub">${aps.length} aparelho(s) · ${online} online${cortados ? ` · <b class="txt-cut">${cortados} cortado(s)</b>` : ""}</div>
-        </div>
-      </div>
-      <div class="filho-nums">
-        <button class="mini-num ${graves ? "is-alert" : ""}" data-goto="alertas" data-filho="${escapeHtml(id)}"><b>${alertas.length}</b><span>alertas${graves ? ` · ${graves} grave(s)` : ""}</span></button>
-        <button class="mini-num ${risco ? "is-alert" : ""}" data-goto="sites" data-sites-filtro="risco"><b>${risco}</b><span>sites de risco</span></button>
-      </div>
-      <div class="mini-bars" title="Alertas por dia (7 dias)">${cont.map((v, i) => `<span title="${dias[i].toLocaleDateString("pt-BR")}: ${v}" style="height:${Math.max(6, (v / max) * 100)}%" class="${v ? "on" : ""}"></span>`).join("")}</div>
-      <button class="btn btn-block ${todosCortados ? "btn-free" : "btn-cut"}" data-filho-internet="${todosCortados ? "liberada" : "cortada"}" data-filho-id="${escapeHtml(id)}">
-        <svg><use href="#i-${todosCortados ? "wifi" : "wifi-off"}"/></svg>${todosCortados ? "Liberar" : "Cortar"} internet de todos os aparelhos</button>
-    </article>`;
-  }).join("");
+  const alertas = todosAlertas.filter((a) => a.childId === childId && a.createdAt && new Date(a.createdAt).getTime() >= semana);
+  const graves = alertas.filter((a) => gravidade(a) >= GRAVE_MIN).length;
+  const risco = sites.filter((x) => (x.selo === "perigoso" || x.selo === "improprio") && Array.isArray(x.filhos) && x.filhos.includes(childId)).length;
+  const base = new Date(); base.setHours(0, 0, 0, 0);
+  const dias = Array.from({ length: 7 }, (_, i) => { const d = new Date(base); d.setDate(base.getDate() - (6 - i)); return d; });
+  const cont = dias.map((d) => alertas.filter((a) => { const x = new Date(a.createdAt); x.setHours(0, 0, 0, 0); return x.getTime() === d.getTime(); }).length);
+  return { alertas: alertas.length, graves, risco, dias, cont };
+}
+function linhaNumeros(d) {
+  const n = numerosFilho(d.childId);
+  return `<div class="dev-nums">
+    <button class="dev-num ${n.graves ? "is-alert" : ""}" data-goto="alertas" data-filho="${escapeHtml(d.childId || "")}"><svg><use href="#i-alert"/></svg>${n.alertas} alerta(s)${n.graves ? ` · ${n.graves} grave(s)` : ""}</button>
+    <button class="dev-num ${n.risco ? "is-alert" : ""}" data-goto="sites" data-sites-filtro="risco"><svg><use href="#i-globe"/></svg>${n.risco} site(s) de risco</button>
+  </div>`;
+}
+function miniGrafico(d) {
+  const n = numerosFilho(d.childId);
+  const max = Math.max(1, ...n.cont);
+  return `<div class="dev-grafico">
+    <span class="muted small">Alertas de ${escapeHtml(nomeFilho(d.childId))} nos últimos 7 dias</span>
+    <div class="mini-bars">${n.cont.map((v, i) => `<span title="${n.dias[i].toLocaleDateString("pt-BR")}: ${v}" class="${v ? "on" : ""}" style="height:${Math.max(6, (v / max) * 100)}%"><i>${n.dias[i].toLocaleDateString("pt-BR", { weekday: "short" }).replace(".", "")}</i></span>`).join("")}</div>
+  </div>`;
 }
 document.addEventListener("click", (e) => {
   const f = e.target.closest("[data-filho]");
-  if (f) { el.fChild.value = f.dataset.filho; aplicarFiltros(); }
-  const b = e.target.closest("[data-filho-internet]");
-  if (!b || !familiaAtual) return;
-  const aps = dispositivos.filter((d) => d.childId === b.dataset.filhoId);
-  aps.forEach((d) => pedirInternet(d.id, b.dataset.filhoInternet, null));
-  if (aps.length > 1) toast(`${b.dataset.filhoInternet === "cortada" ? "Cortando" : "Liberando"} a internet de ${aps.length} aparelhos…`);
+  if (f && f.dataset.filho) { el.fChild.value = f.dataset.filho; aplicarFiltros(); }
+  const card = e.target.closest(".dev");
+  if (!card || e.target.closest("button, input, form, a")) return;
+  const uid = card.dataset.dev;
+  abertos.has(uid) ? abertos.delete(uid) : abertos.add(uid);
+  card.classList.toggle("aberto", abertos.has(uid));
 });
 
 function renderDiasInicio() {
