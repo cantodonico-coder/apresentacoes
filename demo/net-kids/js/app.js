@@ -950,6 +950,12 @@ function mostrarAba(nome) {
 document.addEventListener("click", (e) => {
   const t = e.target.closest("[data-tab], [data-goto]");
   if (t) mostrarAba(t.dataset.tab || t.dataset.goto);
+  // atalhos dos números: já abrem a lista certa
+  const a = e.target.closest("[data-rolar], [data-sites-filtro], [data-ordem]");
+  if (!a) return;
+  if (a.dataset.sitesFiltro) { el.sitesFiltro.value = a.dataset.sitesFiltro; renderSites(); }
+  if (a.dataset.ordem === "graves") document.getElementById("sort-severity").click();
+  if (a.dataset.rolar) setTimeout(() => document.getElementById(a.dataset.rolar)?.scrollIntoView({ behavior: "smooth", block: "start" }), 50);
 });
 window.addEventListener("hashchange", () => mostrarAba(location.hash.slice(1)));
 mostrarAba(location.hash.slice(1));
@@ -976,7 +982,7 @@ function renderInicio() {
 
   const recentes = [...todosAlertas].sort((x, y) => (y.createdAt ?? "").localeCompare(x.createdAt ?? "")).slice(0, 5);
   document.getElementById("h-recentes").innerHTML = recentes.length ? recentes.map((a) => `
-    <div class="row">
+    <div class="row row-click" data-goto="alertas" role="button" tabindex="0">
       <span class="sev-dot ${gravidade(a) >= GRAVE_MIN ? "grave" : ""}"></span>
       <div class="row-main">
         <strong>${escapeHtml(nomeFlag(a.flag))}</strong>

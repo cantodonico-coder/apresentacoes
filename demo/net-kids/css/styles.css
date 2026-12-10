@@ -440,3 +440,46 @@ p.empty.card { text-align: center; padding: 28px; }
 .sites-rodape { margin: 12px 0 0; }
 #sites-mais { margin-top: 10px; }
 @media (max-width: 720px) { .site-info { margin-left: 0; } }
+
+/* ---------- Interação: brilho no hover, atalhos clicáveis ---------- */
+.btn, .tab, .stat, .leg, .dev, .row-click, .tile-click, .seg-btn, .top-row, .link-btn { transition: transform .18s ease, box-shadow .2s ease, background .2s ease, border-color .2s ease, filter .2s ease; }
+.btn:hover:not(:disabled) { transform: translateY(-1px); }
+.btn-ink:hover:not(:disabled) { box-shadow: 0 0 0 4px color-mix(in srgb, var(--ink) 14%, transparent), 0 10px 26px -10px var(--ink); }
+.btn-cut:hover:not(:disabled) { filter: brightness(1.08) saturate(1.1); box-shadow: 0 0 0 4px var(--coral-bg), 0 12px 30px -8px var(--coral); }
+.btn-free:hover:not(:disabled) { filter: brightness(1.06) saturate(1.1); box-shadow: 0 0 0 4px var(--green-bg), 0 12px 30px -8px var(--green); }
+.btn-ghost:hover:not(:disabled) { border-color: var(--ink); box-shadow: 0 6px 18px -10px var(--ink); }
+.btn:active:not(:disabled) { transform: scale(.97); }
+.tab:not(.active):hover { background: var(--surface); color: var(--text); box-shadow: 0 4px 14px -8px var(--ink); }
+
+/* números da tela inicial = atalhos */
+.stat { --glow: var(--ink); font: inherit; color: inherit; text-align: left; cursor: pointer; width: 100%; position: relative; }
+.stat-mint { --glow: var(--green); } .stat-coral { --glow: var(--coral); } .stat-sun { --glow: var(--sun); } .stat-sky { --glow: var(--sky); }
+.stat:hover { transform: translateY(-3px); border-color: color-mix(in srgb, var(--glow) 55%, var(--border)); box-shadow: 0 0 0 4px color-mix(in srgb, var(--glow) 14%, transparent), 0 18px 36px -18px var(--glow); }
+.stat:hover .stat-ico { box-shadow: 0 0 18px -2px color-mix(in srgb, var(--glow) 60%, transparent); }
+.stat:active { transform: scale(.98); }
+.stat:focus-visible { outline: 3px solid color-mix(in srgb, var(--glow) 50%, transparent); outline-offset: 2px; }
+.stat-ver { position: absolute; top: 12px; right: 14px; display: inline-flex; align-items: center; gap: 3px; font-size: 11px; font-weight: 700; color: var(--muted); opacity: 0; transform: translateX(-4px); transition: opacity .2s, transform .2s; }
+.stat-ver svg { width: 13px; height: 13px; }
+.stat:hover .stat-ver, .stat:focus-visible .stat-ver { opacity: 1; transform: none; color: var(--glow); }
+@media (hover: none) { .stat-ver { opacity: .7; transform: none; } }
+
+/* cartões de aparelho e itens clicáveis */
+.dev:hover { box-shadow: 0 0 0 1px var(--border-2), 0 18px 40px -22px var(--ink); }
+.dev.is-cut:hover { box-shadow: 0 0 0 4px var(--coral-bg), 0 18px 40px -20px var(--coral); }
+.row-click { cursor: pointer; border-radius: 12px; margin: 0 -10px; padding-left: 10px; padding-right: 10px; }
+.row-click:hover { background: var(--bg-2); }
+.tile-click { cursor: pointer; }
+.tile-click:hover { transform: translateY(-2px); box-shadow: 0 0 0 4px var(--coral-bg), 0 14px 30px -16px var(--coral); }
+.site-det > summary:hover { background: color-mix(in srgb, var(--bg-2) 70%, transparent); border-radius: 12px; }
+.legend .leg:hover { transform: translateY(-1px); box-shadow: 0 6px 16px -10px var(--ink); }
+.legend .leg[data-sel-filtro="perigoso"]:hover, .legend .leg[data-sel-filtro="perigoso"].ativo { border-color: var(--coral); box-shadow: 0 0 0 3px var(--coral-bg), 0 8px 20px -10px var(--coral); }
+.legend .leg[data-sel-filtro="improprio"]:hover, .legend .leg[data-sel-filtro="improprio"].ativo { border-color: var(--orange); box-shadow: 0 0 0 3px var(--orange-bg), 0 8px 20px -10px var(--orange); }
+.legend .leg[data-sel-filtro="ok"]:hover, .legend .leg[data-sel-filtro="ok"].ativo { border-color: var(--green); box-shadow: 0 0 0 3px var(--green-bg), 0 8px 20px -10px var(--green); }
+.legend .leg[data-sel-filtro="nao_verificado"]:hover, .legend .leg[data-sel-filtro="nao_verificado"].ativo { border-color: var(--border-2); }
+.badge { animation: pulso 2.4s ease-in-out infinite; }
+@keyframes pulso { 0%, 100% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--coral) 45%, transparent); } 50% { box-shadow: 0 0 0 5px transparent; } }
+@media (prefers-reduced-motion: reduce) {
+  .btn, .tab, .stat, .leg, .dev, .row-click, .tile-click { transition: none; }
+  .btn:hover, .stat:hover, .tile-click:hover, .legend .leg:hover { transform: none; }
+  .badge { animation: none; }
+}
