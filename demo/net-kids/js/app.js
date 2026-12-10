@@ -885,10 +885,9 @@ document.addEventListener("click", async (e) => {
   if (!b || !familiaAtual) return;
   const bloquear = "bloquear" in b.dataset;
   const dom = bloquear ? b.dataset.bloquear : b.dataset.desbloquear;
-  if (bloquear && !confirm(`Bloquear ${dom} em todos os aparelhos?`)) return;
   b.disabled = true;
   try { await mudarBloqueio(dom, bloquear); }
-  catch (err) { b.disabled = false; alert(`Não foi possível: ${err.message}`); }
+  catch (err) { b.disabled = false; toast(`Não foi possível: ${err.message}`); }
 });
 document.getElementById("m-form").addEventListener("submit", async (e) => {
   e.preventDefault();
