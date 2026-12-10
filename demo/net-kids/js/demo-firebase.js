@@ -53,7 +53,8 @@ const S = [
   ["novo-site-qualquer.net", "nao_verificado", "", 2, ["Criança 2"], 12],
 ];
 S.forEach(([dominio, selo, motivo, acessos, filhos, min]) => put(P("families", FAM, "sites", dominio),
-  { dominio, selo, motivo, acessos, filhos, ultimo: iso(min), primeiro: iso(min + 600), hosts: [dominio] }));
+  { dominio, selo, motivo, acessos, filhos, ultimo: iso(min), primeiro: iso(min + 600), checkedAt: iso(min + 5),
+    fonte: motivo.includes("Google") ? "google" : "cloudflare", hosts: [dominio, "cdn." + dominio] }));
 put(P("families", FAM, "config", "bloqueio"), {
   dominios: ["baixar-jogos-gratis.xyz", "premio-free-fire-gratis.top"], manuais: ["tiktok.com"], permitidos: [] });
 
@@ -65,6 +66,8 @@ function snapCol(ref){
   let docs = filhosDe(ref.path).map(snapDoc);
   for (const c of ref.cons || []) {
     if (c.t === "where" && c.op === ">=") docs = docs.filter(d => (d.data()[c.f] ?? "") >= c.v);
+    if (c.t === "where" && c.op === "==") docs = docs.filter(d => d.data()[c.f] === c.v);
+    if (c.t === "where" && c.op === "in") docs = docs.filter(d => c.v.includes(d.data()[c.f]));
     if (c.t === "orderBy") docs.sort((a, b) => { const x = a.data()[c.f] ?? "", y = b.data()[c.f] ?? ""; return (x < y ? -1 : x > y ? 1 : 0) * (c.dir === "desc" ? -1 : 1); });
     if (c.t === "limit") docs = docs.slice(0, c.n);
   }
@@ -109,6 +112,7 @@ export function orderBy(f, dir = "asc"){ return { t: "orderBy", f, dir }; }
 export function limit(n){ return { t: "limit", n }; }
 export function query(col, ...cons){ return { ...col, cons }; }
 export function serverTimestamp(){ return new Timestamp(agora()); }
+export async function getCountFromServer(ref){ const n = snapCol(ref).size; return { data: () => ({ count: n }) }; }
 export async function getDoc(ref){ return snapDoc(ref.path); }
 export function onSnapshot(ref, cb){ const o = { ref, cb }; ouvintes.add(o); setTimeout(() => cb(ref.type === "doc" ? snapDoc(ref.path) : snapCol(ref)), 120); return () => ouvintes.delete(o); }
 export async function setDoc(ref, data, opts){

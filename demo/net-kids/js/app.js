@@ -8,7 +8,7 @@ import {
 } from "./demo-firebase.js";
 import {
   getFirestore, connectFirestoreEmulator,
-  doc, getDoc, collection, query, where, orderBy, limit, onSnapshot,
+  doc, getDoc, collection, query, where, orderBy, limit, onSnapshot, getCountFromServer,
   addDoc, serverTimestamp, updateDoc, deleteDoc, setDoc, arrayUnion, arrayRemove,
 } from "./demo-firebase.js";
 
@@ -472,8 +472,14 @@ let extras = [];
 let dispositivos = [];
 let pedidos = [];
 let controles = {};   // controls/{uid}: o que o pai pediu (liberada/cortada)
-let sites = [];
-const MAX_SITES = 300;
+let sites = [];          // recentes + de risco (sem repetir)
+let sitesRecentes = [];
+let sitesRisco = [];
+const PASSO_SITES = 300;
+let limiteSites = PASSO_SITES;
+let pararSitesRecentes = null;
+let contagens = null;     // { total, perigoso, improprio, ok, nao_verificado }
+let familiaSites = null;
 let bloqueio = { dominios: [], manuais: [], permitidos: [] }; // config/bloqueio
 let roboLastRun = null;
 let roboErro = "";
@@ -492,10 +498,15 @@ function assinarDispositivos(familyId) {
     controles = Object.fromEntries(s.docs.map((d) => [d.id, d.data()]));
     renderDispositivos();
   }, () => {}));
-  extras.push(onSnapshot(query(collection(db, "families", familyId, "sites"), orderBy("ultimo", "desc"), limit(MAX_SITES)), (s) => {
-    sites = s.docs.map((d) => ({ id: d.id, ...d.data() }));
-    renderSites();
-  }, (err) => { el.sitesEmpty.classList.remove("hidden"); el.sitesEmpty.textContent = `Erro ao carregar sites: ${err.message}`; }));
+  familiaSites = familyId;
+  limiteSites = PASSO_SITES;
+  ouvirSitesRecentes();
+  extras.push(() => { if (pararSitesRecentes) pararSitesRecentes(); pararSitesRecentes = null; });
+  // os de risco vêm numa consulta própria: não somem atrás dos 300 mais recentes
+  extras.push(onSnapshot(query(collection(db, "families", familyId, "sites"), where("selo", "in", ["perigoso", "improprio"]), limit(1000)), (s) => {
+    sitesRisco = s.docs.map((d) => ({ id: d.id, ...d.data() }));
+    juntarSites();
+  }, () => {}));
   extras.push(onSnapshot(doc(db, "families", familyId, "config", "bloqueio"), (s) => {
     const d = s.data() ?? {};
     bloqueio = { dominios: d.dominios ?? [], manuais: d.manuais ?? [], permitidos: d.permitidos ?? [] };
@@ -677,6 +688,37 @@ document.addEventListener("click", async (e) => {
 });
 
 // --- sites acessados ---
+function ouvirSitesRecentes() {
+  if (pararSitesRecentes) pararSitesRecentes();
+  pararSitesRecentes = onSnapshot(query(collection(db, "families", familiaSites, "sites"), orderBy("ultimo", "desc"), limit(limiteSites)), (s) => {
+    sitesRecentes = s.docs.map((d) => ({ id: d.id, ...d.data() }));
+    juntarSites();
+    agendarContagens();
+  }, (err) => { el.sitesEmpty.classList.remove("hidden"); el.sitesEmpty.textContent = `Erro ao carregar sites: ${err.message}`; });
+}
+function juntarSites() {
+  const m = new Map();
+  [...sitesRisco, ...sitesRecentes].forEach((x) => m.set(x.id, x));
+  sites = [...m.values()].sort((a, b) => String(b.ultimo ?? "").localeCompare(String(a.ultimo ?? "")));
+  renderSites();
+}
+// total real de sites e por selo (contagem no servidor, não baixa a lista toda)
+let timerContagens;
+function agendarContagens() { clearTimeout(timerContagens); timerContagens = setTimeout(atualizarContagens, 1500); }
+async function atualizarContagens() {
+  if (!familiaSites) return;
+  try {
+    const col = collection(db, "families", familiaSites, "sites");
+    const [total, ...porSelo] = await Promise.all([
+      getCountFromServer(col),
+      ...["perigoso", "improprio", "ok", "nao_verificado"].map((x) => getCountFromServer(query(col, where("selo", "==", x)))),
+    ]);
+    contagens = { total: total.data().count };
+    ["perigoso", "improprio", "ok", "nao_verificado"].forEach((x, i) => { contagens[x] = porSelo[i].data().count; });
+    renderSites();
+  } catch (e) { /* sem contagem: mostra só o que foi carregado */ }
+}
+
 const SELOS = {
   perigoso: { icone: "🔴", nome: "Perigoso" },
   improprio: { icone: "🟠", nome: "Impróprio" },
@@ -686,33 +728,104 @@ const SELOS = {
 const ORDEM_SELO = { perigoso: 0, improprio: 1, nao_verificado: 2, ok: 3 };
 el.sitesFiltro.addEventListener("change", renderSites);
 
+const FILTROS_SELO = ["perigoso", "improprio", "ok", "nao_verificado"];
 function renderSites() {
   const filtro = el.sitesFiltro.value;
   const lista = filtro === "risco"
     ? sites.filter((x) => x.selo === "perigoso" || x.selo === "improprio")
     : filtro === "bloqueados"
       ? sites.filter((x) => estaBloqueado(x.dominio || x.id))
-      : [...sites].sort((a, b) => (ORDEM_SELO[a.selo] ?? 9) - (ORDEM_SELO[b.selo] ?? 9));
-  el.sitesCount.textContent = lista.length ? `(${lista.length})` : "";
+      : FILTROS_SELO.includes(filtro)
+        ? sites.filter((x) => (SELOS[x.selo] ? x.selo : "nao_verificado") === filtro)
+        : [...sites].sort((a, b) => (ORDEM_SELO[a.selo] ?? 9) - (ORDEM_SELO[b.selo] ?? 9));
+
+  // total real (servidor) no título e por selo na legenda
+  const total = contagens?.total ?? sites.length;
+  el.sitesCount.textContent = total ? `· ${total.toLocaleString("pt-BR")} no total` : "";
+  FILTROS_SELO.forEach((x) => {
+    const n = contagens?.[x] ?? sites.filter((s) => (SELOS[s.selo] ? s.selo : "nao_verificado") === x).length;
+    const elc = document.getElementById("c-" + x);
+    if (elc) elc.textContent = n.toLocaleString("pt-BR");
+  });
+  document.querySelectorAll("[data-sel-filtro]").forEach((b) => b.classList.toggle("ativo", b.dataset.selFiltro === filtro));
+
   el.sitesEmpty.textContent = !sites.length ? "Nenhum site registrado ainda."
-    : filtro === "bloqueados" ? "Nenhum site do relatório está bloqueado." : "Nenhum site perigoso ou impróprio. 👍";
+    : filtro === "bloqueados" ? "Nenhum site do relatório está bloqueado."
+    : filtro === "risco" ? "Nenhum site perigoso ou impróprio. 👍" : "Nenhum site nesse filtro.";
   el.sitesEmpty.classList.toggle("hidden", lista.length > 0);
-  el.sitesList.innerHTML = lista.slice(0, 150).map((x) => {
-    const selo = SELOS[x.selo] ?? SELOS.nao_verificado;
+
+  const abertos = new Set([...el.sitesList.querySelectorAll("details[open]")].map((d) => d.dataset.site));
+  el.sitesList.innerHTML = lista.slice(0, limiteSites).map((x) => {
+    const dom = x.dominio || x.id;
     const sel = SELOS[x.selo] ? x.selo : "nao_verificado";
     const filhos = Array.isArray(x.filhos) ? x.filhos.join(", ") : "-";
-    return `<div class="row" title="${escapeHtml(selo.nome + (x.motivo ? " — " + x.motivo : ""))}">
-      <i class="sel sel-${sel}"></i>
-      <div class="row-main">
-        <strong>${escapeHtml(x.dominio || x.id)}${estaBloqueado(x.dominio || x.id) ? `<span class="chip-block">bloqueado</span>` : ""}</strong>
-        <span class="row-sub">${escapeHtml(filhos)} · ${escapeHtml(String(x.acessos ?? 0))} acesso(s)${x.motivo ? " · " + escapeHtml(x.motivo) : ""}${x.ultimo ? " · " + escapeHtml(quandoRelativo(x.ultimo)) : ""}</span>
-      </div>
-      ${botaoBloqueio(x.dominio || x.id)}
-    </div>`;
+    return `<details class="site-det" data-site="${escapeHtml(dom)}" ${abertos.has(dom) ? "open" : ""}>
+      <summary class="row">
+        <i class="sel sel-${sel}"></i>
+        <div class="row-main">
+          <strong>${escapeHtml(dom)}${estaBloqueado(dom) ? `<span class="chip-block">bloqueado</span>` : ""}</strong>
+          <span class="row-sub">${escapeHtml(filhos)} · ${escapeHtml(Number(x.acessos ?? 0).toLocaleString("pt-BR"))} acesso(s)${x.motivo ? " · " + escapeHtml(x.motivo) : ""}${x.ultimo ? " · " + escapeHtml(quandoRelativo(x.ultimo)) : ""}</span>
+        </div>
+        ${botaoBloqueio(dom)}
+      </summary>
+      ${detalheSite(x, dom, sel)}
+    </details>`;
   }).join("");
+
+  const mais = document.getElementById("sites-mais");
+  const podeMais = (filtro === "todos" || filtro === "ok" || filtro === "nao_verificado") && sitesRecentes.length >= limiteSites;
+  mais.classList.toggle("hidden", !podeMais);
+  document.getElementById("sites-mostrando").textContent = lista.length
+    ? `Mostrando ${Math.min(lista.length, limiteSites).toLocaleString("pt-BR")}${filtro === "todos" ? " de " + total.toLocaleString("pt-BR") : ""} · toque num site para ver o porquê do selo` : "";
   renderManuais();
   renderInicio();
 }
+
+// Explicação técnica do selo + onde conferir (sem link para o site em si)
+const POR_QUE = {
+  perigoso: (x) => x.fonte === "google"
+    ? `O Google Safe Browsing lista este endereço como ameaça (${x.motivo || "risco de segurança"}). É a mesma lista que faz o Chrome mostrar a tela vermelha de "site perigoso".`
+    : "O filtro de segurança da Cloudflare (DNS 1.1.1.2) bloqueia este domínio por estar ligado a vírus, golpes (phishing), sites falsos ou redes de anúncios maliciosos. Muitas vezes é um domínio que roda escondido dentro de outros sites (anúncios, rastreadores, downloads), e não um site que a criança digitou.",
+  improprio: () => "O filtro familiar da Cloudflare (DNS 1.1.1.3) classifica este domínio como conteúdo adulto. Domínios com \"cdn\" ou \"srv\" costumam ser servidores de imagens e vídeos desses sites, carregados junto com a página.",
+  ok: (x) => `Nenhum dos filtros consultados (Cloudflare${x.fonte === "google" ? " e Google" : ""}) marcou este domínio como perigoso ou impróprio.`,
+  nao_verificado: () => "Ainda não deu para consultar os filtros de segurança. O robô tenta de novo na próxima rodada (~30 min).",
+};
+function detalheSite(x, dom, sel) {
+  const d = (v) => (v ? new Date(v).toLocaleString("pt-BR", { dateStyle: "short", timeStyle: "short" }) : "-");
+  const hosts = (Array.isArray(x.hosts) ? x.hosts : []).filter((h) => h !== dom);
+  const q = encodeURIComponent(dom);
+  return `<div class="site-info">
+    <p><b>Por que ${escapeHtml(SELOS[sel].nome.toLowerCase())}:</b> ${escapeHtml(POR_QUE[sel](x))}</p>
+    <div class="site-dados">
+      <span><b>Primeiro acesso</b>${escapeHtml(d(x.primeiro))}</span>
+      <span><b>Último acesso</b>${escapeHtml(d(x.ultimo))}</span>
+      <span><b>Acessos</b>${escapeHtml(Number(x.acessos ?? 0).toLocaleString("pt-BR"))}</span>
+      <span><b>Verificado em</b>${escapeHtml(d(x.checkedAt))}</span>
+      ${hosts.length ? `<span class="full"><b>Endereços vistos</b>${hosts.map(escapeHtml).join(", ")}</span>` : ""}
+    </div>
+    <p class="site-links">Conferir em fontes independentes:
+      <a href="https://www.virustotal.com/gui/domain/${q}" target="_blank" rel="noopener noreferrer">VirusTotal</a> ·
+      <a href="https://transparencyreport.google.com/safe-browsing/search?url=${q}" target="_blank" rel="noopener noreferrer">Google Safe Browsing</a> ·
+      <a href="https://radar.cloudflare.com/domains/domain/${q}" target="_blank" rel="noopener noreferrer">Cloudflare Radar</a>
+    </p>
+    <p class="muted small">Por segurança, o painel não abre o site em si.</p>
+  </div>`;
+}
+
+// botões dentro da linha não abrem/fecham o detalhe
+el.sitesList.addEventListener("click", (e) => {
+  if (e.target.closest("summary") && e.target.closest("button")) e.preventDefault();
+});
+document.addEventListener("click", (e) => {
+  const b = e.target.closest("[data-sel-filtro]");
+  if (!b) return;
+  el.sitesFiltro.value = b.dataset.selFiltro;
+  renderSites();
+});
+document.getElementById("sites-mais").addEventListener("click", () => {
+  limiteSites += PASSO_SITES;
+  ouvirSitesRecentes();
+});
 
 // --- bloqueio manual ---
 // Efetivo nos aparelhos = (dominios do robo + manuais) - permitidos
@@ -849,7 +962,7 @@ function renderInicio() {
   const online = dispositivos.filter((d) => statusDispositivo(d).cls === "on").length;
   const cortados = dispositivos.filter((d) => estadoInternet(d).pedido === "cortada").length;
   const graves = todosAlertas.filter((a) => gravidade(a) >= GRAVE_MIN).length;
-  const risco = sites.filter((x) => x.selo === "perigoso" || x.selo === "improprio").length;
+  const risco = contagens ? (contagens.perigoso + contagens.improprio) : sites.filter((x) => x.selo === "perigoso" || x.selo === "improprio").length;
   document.getElementById("h-online").textContent = online;
   document.getElementById("h-cortados").textContent = cortados;
   document.getElementById("h-graves").textContent = graves;

@@ -420,3 +420,23 @@ p.empty.card { text-align: center; padding: 28px; }
   .dev-timer { grid-column: 1 / -1; grid-template-columns: auto 72px 160px auto; justify-content: start; }
   .dev-timer-l { grid-column: auto; }
 }
+
+/* Sites: legenda com totais (clicável) e detalhe "por que" */
+.legend .leg { display: inline-flex; align-items: center; gap: 8px; height: 32px; padding: 0 12px; border-radius: 99px; border: 1px solid var(--border); background: var(--surface); color: var(--muted); font-weight: 600; font-size: 13px; }
+.legend .leg b { color: var(--text); font-weight: 800; }
+.legend .leg:hover, .legend .leg.ativo { border-color: var(--ink); color: var(--text); }
+.site-det { border-bottom: 1px solid var(--border); }
+.site-det:last-child { border-bottom: 0; }
+.site-det > summary { list-style: none; cursor: pointer; border-bottom: 0; }
+.site-det > summary::-webkit-details-marker { display: none; }
+.site-det[open] > summary .row-main strong { text-decoration: underline; text-decoration-color: var(--border-2); }
+.site-info { margin: 0 0 14px 24px; padding: 14px; border-radius: 12px; background: var(--bg-2); font-size: 13px; }
+.site-info p { margin: 0 0 10px; }
+.site-dados { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 8px 14px; margin-bottom: 10px; }
+.site-dados span { display: flex; flex-direction: column; color: var(--text); }
+.site-dados b { font-size: 11px; color: var(--muted); text-transform: uppercase; letter-spacing: .05em; }
+.site-dados .full { grid-column: 1 / -1; word-break: break-word; }
+.site-links a { color: var(--text); font-weight: 700; }
+.sites-rodape { margin: 12px 0 0; }
+#sites-mais { margin-top: 10px; }
+@media (max-width: 720px) { .site-info { margin-left: 0; } }

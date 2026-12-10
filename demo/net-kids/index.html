@@ -9,7 +9,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,700;12..96,800&family=Figtree:wght@400;500;600;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="css/styles.css?v=12" />
+  <link rel="stylesheet" href="css/styles.css?v=13" />
 </head>
 <body>
   <div style="background:#12B76A;color:#fff;font:700 13px/1.4 Figtree,system-ui,sans-serif;text-align:center;padding:8px 12px;position:relative;z-index:40">Demonstração · família, aparelhos e sites fictícios · entre com qualquer e-mail e senha · teste o Cortar internet</div>
@@ -207,21 +207,27 @@
           <select id="sites-filtro" class="select-sm">
             <option value="risco">Só perigosos e impróprios</option>
             <option value="todos">Todos</option>
+            <option value="perigoso">Perigosos</option>
+            <option value="improprio">Impróprios</option>
+            <option value="ok">Seguros</option>
+            <option value="nao_verificado">Não verificados</option>
             <option value="bloqueados">Bloqueados</option>
           </select>
         </div>
 
         <div class="legend">
-          <span><i class="sel sel-perigoso"></i>Perigoso</span>
-          <span><i class="sel sel-improprio"></i>Impróprio</span>
-          <span><i class="sel sel-ok"></i>Seguro</span>
-          <span><i class="sel sel-nao_verificado"></i>Não verificado</span>
+          <button class="leg" data-sel-filtro="perigoso"><i class="sel sel-perigoso"></i>Perigoso <b id="c-perigoso">0</b></button>
+          <button class="leg" data-sel-filtro="improprio"><i class="sel sel-improprio"></i>Impróprio <b id="c-improprio">0</b></button>
+          <button class="leg" data-sel-filtro="ok"><i class="sel sel-ok"></i>Seguro <b id="c-ok">0</b></button>
+          <button class="leg" data-sel-filtro="nao_verificado"><i class="sel sel-nao_verificado"></i>Não verificado <b id="c-nao_verificado">0</b></button>
         </div>
 
         <div class="grid-2">
           <div class="card">
             <p id="sites-empty" class="empty">Nenhum site registrado ainda.</p>
             <div id="sites-list" class="list"></div>
+            <p id="sites-mostrando" class="muted small sites-rodape"></p>
+            <button id="sites-mais" class="btn btn-ghost btn-block hidden">Mostrar mais</button>
           </div>
           <div class="side-col">
           <div class="card side-card">
@@ -309,6 +315,6 @@
 
   <div id="toast" class="toast hidden" role="status"></div>
 
-  <script type="module" src="js/app.js?v=demo2"></script>
+  <script type="module" src="js/app.js?v=demo3"></script>
 </body>
 </html>
