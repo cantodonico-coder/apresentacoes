@@ -290,7 +290,7 @@ function renderResumo() {
 
   renderTop(el.topFlags, contar(filtrados, "flag"), nomeFlag, "flag");
   renderTop(el.topApps, contar(filtrados, "sourceApp"), (k) => k, "sourceApp");
-  renderTop(el.topChildren, contar(filtrados, "childId"), (k) => k, "childId");
+  renderTop(el.topChildren, contar(filtrados, "childId"), nomeFilho, "childId");
   renderDias();
 }
 
@@ -340,7 +340,7 @@ function renderAlertCard(alert) {
       </div>
       <p class="alert-motivo">${escapeHtml(alert.motivo ?? "")}</p>
       <div class="alert-meta">
-        <span>Filho: ${escapeHtml(alert.childId || "-")}</span>
+        <span>Filho: ${escapeHtml(nomeFilho(alert.childId))}</span>
         <span>App: ${escapeHtml(alert.sourceApp || "-")}</span>
         <span>Dispositivo: ${escapeHtml((alert.deviceId || "-").slice(0, 12))}</span>
         <span>Análise: ${escapeHtml(NOMES_PROVEDOR[alert.provider_used] ?? alert.provider_used ?? "-")}</span>
@@ -360,7 +360,7 @@ function exportarCsv() {
     ["Gravidade", (a) => gravidade(a)],
     ["Tipo", (a) => nomeFlag(a.flag)],
     ["Motivo", (a) => a.motivo ?? ""],
-    ["Filho", (a) => a.childId ?? ""],
+    ["Filho", (a) => (a.childId ? nomeFilho(a.childId) : "")],
     ["App", (a) => a.sourceApp ?? ""],
     ["Dispositivo", (a) => a.deviceId ?? ""],
     ["Analise", (a) => a.provider_used ?? ""],
@@ -427,7 +427,7 @@ function assinarAlertas(familyId) {
 
   unsubscribeAlerts = onSnapshot(q, (snapshot) => {
     todosAlertas = snapshot.docs.map((d) => ({ id: d.id, ...d.data() }));
-    preencherOpcoes(el.fChild, new Set(todosAlertas.map((a) => a.childId).filter(Boolean)));
+    preencherOpcoes(el.fChild, new Set(todosAlertas.map((a) => a.childId).filter(Boolean)), nomeFilho);
     preencherOpcoes(el.fFlag, new Set(todosAlertas.map((a) => a.flag).filter(Boolean)), nomeFlag);
     preencherOpcoes(el.fApp, new Set(todosAlertas.map((a) => a.sourceApp).filter(Boolean)));
     aplicarFiltros();
@@ -481,6 +481,9 @@ let pararSitesRecentes = null;
 let contagens = null;     // { total, perigoso, improprio, ok, nao_verificado }
 let familiaSites = null;
 let bloqueio = { dominios: [], manuais: [], permitidos: [] }; // config/bloqueio
+let nomes = { filhos: {}, aparelhos: {} };                      // config/nomes (correções do pai)
+const nomeFilho = (id) => (id && nomes.filhos[id]) || id || "-";
+const nomeAparelho = (d) => nomes.aparelhos[d.id] || d.hostname || d.deviceId || d.id;
 let roboLastRun = null;
 let roboErro = "";
 const aprovando = new Set();
@@ -516,6 +519,13 @@ function assinarDispositivos(familyId) {
     const c = s.data();
     el.bPerigosos.checked = c?.bloquearPerigosos ?? true;
     el.bImproprios.checked = c?.bloquearImproprios ?? false;
+  }, () => {}));
+  extras.push(onSnapshot(doc(db, "families", familyId, "config", "nomes"), (s) => {
+    const d = s.data() ?? {};
+    nomes = { filhos: d.filhos ?? {}, aparelhos: d.aparelhos ?? {} };
+    renderDispositivos();
+    renderSites();
+    if (todosAlertas.length) aplicarFiltros();
   }, () => {}));
   extras.push(onSnapshot(doc(db, "families", familyId, "config", "robo"), (s) => {
     const d = s.data();
@@ -562,7 +572,7 @@ function renderDispositivos() {
       <span class="dev-ico"><svg><use href="#i-${p.platform === "android" ? "phone" : "laptop"}"/></svg></span>
       <div class="row-main">
         <strong>${escapeHtml(p.hostname || p.deviceId || p.id)}</strong>
-        <span class="row-sub">${escapeHtml(p.childId || "-")} · ${escapeHtml(p.platform || "-")}</span>
+        <span class="row-sub">${escapeHtml(nomeFilho(p.childId))} · ${escapeHtml(p.platform || "-")}</span>
       </div>
       ${p.approved || aprovando.has(p.id)
         ? `<span class="row-meta">Aprovado, liberando…</span>`
@@ -594,8 +604,8 @@ function renderDispositivos() {
           <div class="dev-top">
             <span class="dev-ico"><svg><use href="#i-${d.platform === "android" ? "phone" : "laptop"}"/></svg></span>
             <div class="dev-id">
-              <div class="dev-name">${escapeHtml(d.childId || "-")}</div>
-              <div class="dev-sub">${escapeHtml(d.hostname || d.deviceId || d.id)}${d.version ? " · v" + escapeHtml(d.version) : ""}</div>
+              <div class="dev-name">${escapeHtml(nomeFilho(d.childId))}<button class="icon-btn" data-editar="${escapeHtml(d.id)}" title="Corrigir nomes" aria-label="Corrigir nomes"><svg><use href="#i-edit"/></svg></button></div>
+              <div class="dev-sub">${escapeHtml(nomeAparelho(d))}${d.version ? " · v" + escapeHtml(d.version) : ""}</div>
               <span class="online ${st.cls}"><span class="dot ${st.cls}"></span>${escapeHtml(st.txt)}</span>
             </div>
           </div>
@@ -603,16 +613,14 @@ function renderDispositivos() {
           ${d.protecao && d.protecao !== "ok" ? `<div class="dev-warn"><svg><use href="#i-alert"/></svg>${escapeHtml(NOMES_PROTECAO[d.protecao] ?? d.protecao)}</div>` : ""}
           ${cortada
             ? `<button class="btn btn-free btn-block dev-btn" data-internet="liberada" data-uid="${escapeHtml(d.id)}"><svg><use href="#i-wifi"/></svg>Liberar internet</button>`
-            : `<button class="btn btn-cut btn-block dev-btn" data-internet="cortada" data-uid="${escapeHtml(d.id)}"><svg><use href="#i-wifi-off"/></svg>Cortar internet</button>`}
-          ${cortada ? "" : `<form class="dev-timer" data-timer="${escapeHtml(d.id)}">
-            <span class="dev-timer-l"><svg><use href="#i-clock"/></svg>Cortar por tempo</span>
-            <input type="number" name="qtd" min="1" max="999" step="1" inputmode="numeric" placeholder="30" value="${escapeHtml(tempoDigitado[d.id]?.qtd ?? "")}" aria-label="Quanto tempo" />
-            <select name="un" aria-label="Unidade">
-              <option value="min" ${tempoDigitado[d.id]?.un === "h" ? "" : "selected"}>minutos</option>
-              <option value="h" ${tempoDigitado[d.id]?.un === "h" ? "selected" : ""}>horas</option>
-            </select>
-            <button type="submit" class="btn btn-sm btn-ink">Cortar</button>
-          </form>`}
+            : `<div class="dev-acoes">
+                <button class="btn btn-cut dev-btn" data-internet="cortada" data-uid="${escapeHtml(d.id)}"><svg><use href="#i-wifi-off"/></svg>Cortar internet</button>
+                <form class="dev-timer" data-timer="${escapeHtml(d.id)}" title="Cortar por um tempo: digite 30 (minutos), 2h ou 1h30 e tecle Enter">
+                  <svg><use href="#i-clock"/></svg>
+                  <input type="text" name="tempo" inputmode="text" placeholder="tempo" maxlength="8" autocomplete="off" value="${escapeHtml(tempoDigitado[d.id] ?? "")}" aria-label="Cortar por um tempo (ex.: 30, 2h, 1h30)" />
+                  <button type="submit" aria-label="Cortar por esse tempo"><svg><use href="#i-arrow"/></svg></button>
+                </form>
+              </div>`}
         </div>
       </article>`;
     }).join("");
@@ -647,8 +655,17 @@ function faltaTexto(iso) {
 }
 el.devicesList.addEventListener("input", (e) => {
   const f = e.target.closest("[data-timer]");
-  if (f) tempoDigitado[f.dataset.timer] = { qtd: f.qtd.value, un: f.un.value };
+  if (f) tempoDigitado[f.dataset.timer] = f.tempo.value;
 });
+// "30" = 30 min · "45min" · "2h" · "1h30" · "1,5h"
+function lerTempo(txt) {
+  const t = String(txt || "").trim().toLowerCase().replace(",", ".").replace(/\s+/g, "");
+  let m = t.match(/^(\d+(?:\.\d+)?)(?:m|min|mins|minutos?)?$/);
+  if (m) return Math.round(Number(m[1]));
+  m = t.match(/^(\d+(?:\.\d+)?)(?:h|hr|hs|horas?)(\d{1,2})?(?:m|min)?$/);
+  if (m) return Math.round(Number(m[1]) * 60 + Number(m[2] || 0));
+  return 0;
+}
 el.devicesList.addEventListener("focusout", () => setTimeout(() => {
   if (redesenharDepois && !el.devicesList.contains(document.activeElement)) renderDispositivos();
 }, 0));
@@ -671,12 +688,11 @@ el.devicesList.addEventListener("submit", (e) => {
   const f = e.target.closest("[data-timer]");
   if (!f || !familiaAtual) return;
   e.preventDefault();
-  const qtd = Number(f.qtd.value);
-  if (!Number.isFinite(qtd) || qtd <= 0) { f.qtd.focus(); toast("Digite quanto tempo (ex.: 30)."); return; }
-  const minutos = Math.min(qtd * (f.un.value === "h" ? 60 : 1), 7 * 24 * 60);
+  const minutos = Math.min(lerTempo(f.tempo.value), 7 * 24 * 60);
+  if (!minutos) { f.tempo.focus(); toast("Digite o tempo: 30 (minutos), 2h ou 1h30."); return; }
   const ate = new Date(Date.now() + minutos * 60000).toISOString();
   delete tempoDigitado[f.dataset.timer];
-  f.qtd.blur();
+  f.tempo.blur();
   pedirInternet(f.dataset.timer, "cortada", ate, f.querySelector("button"));
 });
 
@@ -758,7 +774,7 @@ function renderSites() {
   el.sitesList.innerHTML = lista.slice(0, limiteSites).map((x) => {
     const dom = x.dominio || x.id;
     const sel = SELOS[x.selo] ? x.selo : "nao_verificado";
-    const filhos = Array.isArray(x.filhos) ? x.filhos.join(", ") : "-";
+    const filhos = Array.isArray(x.filhos) ? x.filhos.map(nomeFilho).join(", ") : "-";
     return `<details class="site-det" data-site="${escapeHtml(dom)}" ${abertos.has(dom) ? "open" : ""}>
       <summary class="row">
         <i class="sel sel-${sel}"></i>
@@ -986,14 +1002,118 @@ function renderInicio() {
       <span class="sev-dot ${gravidade(a) >= GRAVE_MIN ? "grave" : ""}"></span>
       <div class="row-main">
         <strong>${escapeHtml(nomeFlag(a.flag))}</strong>
-        <span class="row-sub">${escapeHtml(a.childId || "-")} · ${escapeHtml(a.sourceApp || "-")} · ${escapeHtml(a.motivo ?? "")}</span>
+        <span class="row-sub">${escapeHtml(nomeFilho(a.childId))} · ${escapeHtml(a.sourceApp || "-")} · ${escapeHtml(a.motivo ?? "")}</span>
       </div>
       <span class="row-meta">${a.createdAt ? escapeHtml(quandoRelativo(a.createdAt)) : ""}</span>
     </div>`).join("") : `<p class="empty">Nenhum alerta no período. 👍</p>`;
 
+  renderFilhos();
+  renderDiasInicio();
   document.querySelectorAll('[data-badge="alertas"]').forEach((b) => { b.textContent = graves; b.classList.toggle("hidden", !graves); });
   document.querySelectorAll('[data-badge="sites"]').forEach((b) => { b.textContent = risco; b.classList.toggle("hidden", !risco); });
 }
+
+// --- por filho (tela inicial) ---
+function renderFilhos() {
+  const alvo = document.getElementById("filhos-list");
+  const ids = [...new Set(dispositivos.map((d) => d.childId).filter(Boolean))].sort((a, b) => nomeFilho(a).localeCompare(nomeFilho(b)));
+  if (!ids.length) { alvo.innerHTML = `<p class="empty card">Nenhum filho com aparelho ainda.</p>`; return; }
+  const semana = Date.now() - 7 * 86400000;
+  alvo.innerHTML = ids.map((id) => {
+    const aps = dispositivos.filter((d) => d.childId === id);
+    const online = aps.filter((d) => statusDispositivo(d).cls === "on").length;
+    const cortados = aps.filter((d) => estadoInternet(d).pedido === "cortada").length;
+    const alertas = todosAlertas.filter((a) => a.childId === id && a.createdAt && new Date(a.createdAt).getTime() >= semana);
+    const graves = alertas.filter((a) => gravidade(a) >= GRAVE_MIN).length;
+    const risco = sites.filter((x) => (x.selo === "perigoso" || x.selo === "improprio") && Array.isArray(x.filhos) && x.filhos.includes(id)).length;
+    // mini gráfico: alertas dos últimos 7 dias
+    const base = new Date(); base.setHours(0, 0, 0, 0);
+    const dias = Array.from({ length: 7 }, (_, i) => { const d = new Date(base); d.setDate(base.getDate() - (6 - i)); return d; });
+    const cont = dias.map((d) => alertas.filter((a) => { const x = new Date(a.createdAt); x.setHours(0, 0, 0, 0); return x.getTime() === d.getTime(); }).length);
+    const max = Math.max(1, ...cont);
+    const todosCortados = cortados === aps.length;
+    return `<article class="filho">
+      <div class="filho-top">
+        <span class="filho-av">${escapeHtml(nomeFilho(id).slice(0, 1).toUpperCase())}</span>
+        <div class="dev-id">
+          <div class="dev-name">${escapeHtml(nomeFilho(id))}</div>
+          <div class="dev-sub">${aps.length} aparelho(s) · ${online} online${cortados ? ` · <b class="txt-cut">${cortados} cortado(s)</b>` : ""}</div>
+        </div>
+      </div>
+      <div class="filho-nums">
+        <button class="mini-num ${graves ? "is-alert" : ""}" data-goto="alertas" data-filho="${escapeHtml(id)}"><b>${alertas.length}</b><span>alertas${graves ? ` · ${graves} grave(s)` : ""}</span></button>
+        <button class="mini-num ${risco ? "is-alert" : ""}" data-goto="sites" data-sites-filtro="risco"><b>${risco}</b><span>sites de risco</span></button>
+      </div>
+      <div class="mini-bars" title="Alertas por dia (7 dias)">${cont.map((v, i) => `<span title="${dias[i].toLocaleDateString("pt-BR")}: ${v}" style="height:${Math.max(6, (v / max) * 100)}%" class="${v ? "on" : ""}"></span>`).join("")}</div>
+      <button class="btn btn-block ${todosCortados ? "btn-free" : "btn-cut"}" data-filho-internet="${todosCortados ? "liberada" : "cortada"}" data-filho-id="${escapeHtml(id)}">
+        <svg><use href="#i-${todosCortados ? "wifi" : "wifi-off"}"/></svg>${todosCortados ? "Liberar" : "Cortar"} internet de todos os aparelhos</button>
+    </article>`;
+  }).join("");
+}
+document.addEventListener("click", (e) => {
+  const f = e.target.closest("[data-filho]");
+  if (f) { el.fChild.value = f.dataset.filho; aplicarFiltros(); }
+  const b = e.target.closest("[data-filho-internet]");
+  if (!b || !familiaAtual) return;
+  const aps = dispositivos.filter((d) => d.childId === b.dataset.filhoId);
+  aps.forEach((d) => pedirInternet(d.id, b.dataset.filhoInternet, null));
+  if (aps.length > 1) toast(`${b.dataset.filhoInternet === "cortada" ? "Cortando" : "Liberando"} a internet de ${aps.length} aparelhos…`);
+});
+
+function renderDiasInicio() {
+  const alvo = document.getElementById("h-dias");
+  const base = new Date(); base.setHours(0, 0, 0, 0);
+  const barras = Array.from({ length: 7 }, (_, i) => { const d = new Date(base); d.setDate(base.getDate() - (6 - i)); return { d, v: 0, g: 0 }; });
+  todosAlertas.forEach((a) => {
+    if (!a.createdAt) return;
+    const x = new Date(a.createdAt); x.setHours(0, 0, 0, 0);
+    const b = barras.find((b) => b.d.getTime() === x.getTime());
+    if (b) { b.v++; if (gravidade(a) >= GRAVE_MIN) b.g++; }
+  });
+  const max = Math.max(1, ...barras.map((b) => b.v));
+  alvo.innerHTML = barras.map((b) => `
+    <div class="bar" title="${b.d.toLocaleDateString("pt-BR")}: ${b.v} alerta(s), ${b.g} grave(s)">
+      <span class="bar-v">${b.v || ""}</span>
+      <span class="bar-fill ${b.g ? "bar-grave" : ""}" style="height:${(b.v / max) * 100}%"></span>
+      <span class="bar-x">${b.d.toLocaleDateString("pt-BR", { weekday: "short" }).replace(".", "")}</span>
+    </div>`).join("");
+}
+
+// --- corrigir nomes (lápis no cartão do aparelho) ---
+const dlgNome = document.getElementById("dlg-nome");
+let editandoUid = null;
+document.addEventListener("click", (e) => {
+  const b = e.target.closest("[data-editar]");
+  if (!b) return;
+  const d = dispositivos.find((x) => x.id === b.dataset.editar);
+  if (!d) return;
+  editandoUid = d.id;
+  document.getElementById("nome-filho").value = nomeFilho(d.childId);
+  document.getElementById("nome-aparelho").value = nomeAparelho(d);
+  document.getElementById("nome-filho-orig").textContent = `Digitado no aparelho: ${d.childId || "-"} (vale para todos os aparelhos desse filho)`;
+  document.getElementById("nome-aparelho-orig").textContent = `Nome original: ${d.hostname || d.deviceId || "-"}`;
+  dlgNome.showModal();
+  document.getElementById("nome-filho").select();
+});
+document.getElementById("nome-cancelar").addEventListener("click", () => dlgNome.close());
+document.getElementById("form-nome").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const d = dispositivos.find((x) => x.id === editandoUid);
+  if (!d || !familiaAtual) return dlgNome.close();
+  const filho = document.getElementById("nome-filho").value.trim();
+  const aparelho = document.getElementById("nome-aparelho").value.trim();
+  const dados = { aparelhos: { [d.id]: aparelho === (d.hostname || d.deviceId) ? "" : aparelho }, updatedBy: auth.currentUser.uid, updatedAt: serverTimestamp() };
+  if (d.childId) dados.filhos = { [d.childId]: filho === d.childId ? "" : filho };
+  const btn = document.getElementById("nome-salvar");
+  btn.disabled = true;
+  try {
+    await setDoc(doc(db, "families", familiaAtual, "config", "nomes"), dados, { merge: true });
+    dlgNome.close();
+    toast("Nomes corrigidos.");
+  } catch (err) {
+    alert(`Não foi possível: ${err.message}`);
+  } finally { btn.disabled = false; }
+});
 
 let toastTimer;
 function toast(msg) {

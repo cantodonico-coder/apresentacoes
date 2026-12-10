@@ -35,6 +35,7 @@ put(P("families", FAM, "devices", "d3"), { hostname: "NOTEBOOK-QUARTO", childId:
 // corte por tempo já em andamento no celular da Criança 2 (volta sozinho em 40 min)
 put(P("families", FAM, "controls", "d2"), { internet: "cortada", ate: iso(-40), updatedBy: "demo" });
 put(P("families", FAM, "device_requests", "r1"), { hostname: "TABLET-CRIANCA-1", childId: "Criança 1", platform: "android", deviceId: "TABLET-CRIANCA-1" });
+put(P("families", FAM, "config", "nomes"), { filhos: {}, aparelhos: {} });
 put(P("families", FAM, "config", "robo"), { lastRun: ts(3), lastError: "" });
 put(P("families", FAM, "config", "notificacoes"), { email: "responsavel@exemplo.com", avisoGrave: true, avisoOffline: true, resumo: "diario" });
 put(P("families", FAM, "config", "sites"), { bloquearPerigosos: true, bloquearImproprios: false });
@@ -85,6 +86,8 @@ function aplicar(atual, novo){
     if (v instanceof OpLista) {
       const lista = Array.isArray(r[k]) ? [...r[k]] : [];
       r[k] = v.tipo === "uniao" ? [...new Set([...lista, ...v.itens])] : lista.filter(x => !v.itens.includes(x));
+    } else if (v && typeof v === "object" && !Array.isArray(v) && !(v instanceof Timestamp) && r[k] && typeof r[k] === "object" && !Array.isArray(r[k])) {
+      r[k] = aplicar(r[k], v);
     } else r[k] = v;
   }
   return r;
