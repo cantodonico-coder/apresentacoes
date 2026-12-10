@@ -2,17 +2,46 @@
 <html lang="pt-BR">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#F5F3EE" media="(prefers-color-scheme: light)" />
+  <meta name="theme-color" content="#0F1115" media="(prefers-color-scheme: dark)" />
   <title>NET Kids — Painel · Demonstração · Inovação Labs</title>
-  <link rel="stylesheet" href="css/styles.css?v=4" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,700;12..96,800&family=Figtree:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="css/styles.css?v=12" />
 </head>
 <body>
-<div style="background:#19d3c5;color:#04262a;font:700 13px/1.4 system-ui,sans-serif;text-align:center;padding:7px 12px">Demonstração · família e alertas fictícios · entre com qualquer e-mail e senha</div>
+  <div style="background:#12B76A;color:#fff;font:700 13px/1.4 Figtree,system-ui,sans-serif;text-align:center;padding:8px 12px;position:relative;z-index:40">Demonstração · família, aparelhos e sites fictícios · entre com qualquer e-mail e senha · teste o Cortar internet</div>
+
+  <!-- Icones (usados com <svg><use href="#i-..."/></svg>) -->
+  <svg width="0" height="0" style="position:absolute" aria-hidden="true">
+    <symbol id="i-home" viewBox="0 0 24 24"><path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1z"/></symbol>
+    <symbol id="i-bell" viewBox="0 0 24 24"><path d="M6 8a6 6 0 1 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></symbol>
+    <symbol id="i-globe" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/></symbol>
+    <symbol id="i-gear" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></symbol>
+    <symbol id="i-shield" viewBox="0 0 24 24"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="m9 12 2 2 4-4"/></symbol>
+    <symbol id="i-laptop" viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="11" rx="2"/><path d="M2 19h20"/></symbol>
+    <symbol id="i-phone" viewBox="0 0 24 24"><rect x="6" y="2" width="12" height="20" rx="3"/><path d="M11 18h2"/></symbol>
+    <symbol id="i-wifi" viewBox="0 0 24 24"><path d="M5 12.5a10 10 0 0 1 14 0M8.5 16a5 5 0 0 1 7 0M2 9a15 15 0 0 1 20 0"/><circle cx="12" cy="19.5" r="1"/></symbol>
+    <symbol id="i-wifi-off" viewBox="0 0 24 24"><path d="m2 2 20 20M8.5 16a5 5 0 0 1 7 0M5 12.5a10 10 0 0 1 4.7-2.6M16.7 10.4a10 10 0 0 1 2.3 2.1M2 9a15 15 0 0 1 4.5-2.9M10.7 5.1A15 15 0 0 1 22 9"/><circle cx="12" cy="19.5" r="1"/></symbol>
+    <symbol id="i-alert" viewBox="0 0 24 24"><path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/><path d="M12 9v4M12 17h.01"/></symbol>
+    <symbol id="i-out" viewBox="0 0 24 24"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9"/></symbol>
+    <symbol id="i-swap" viewBox="0 0 24 24"><path d="M7 16H3l4 4M3 16h14a4 4 0 0 0 4-4M17 8h4l-4-4M21 8H7a4 4 0 0 0-4 4"/></symbol>
+    <symbol id="i-down" viewBox="0 0 24 24"><path d="M12 3v12M7 10l5 5 5-5M5 21h14"/></symbol>
+    <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></symbol>
+    <symbol id="i-arrow" viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></symbol>
+  </svg>
 
   <!-- Login -->
-  <section id="login-screen" class="screen centered-screen">
-    <div class="card">
-      <h1>NET Kids</h1>
+  <section id="login-screen" class="screen auth-screen">
+    <div class="auth-art" aria-hidden="true">
+      <div class="brand brand-lg"><span class="brand-mark"><svg><use href="#i-shield"/></svg></span>NET Kids</div>
+      <p class="auth-tagline">Internet mais segura para a família — com um toque.</p>
+      <div class="auth-blobs"><span></span><span></span><span></span></div>
+    </div>
+    <div class="auth-card">
+      <h1>Entrar</h1>
       <p class="subtitle">Acesso dos responsáveis</p>
       <form id="login-form">
         <label for="email">E-mail</label>
@@ -23,169 +52,263 @@
 
         <p id="login-error" class="error"></p>
 
-        <button type="submit" class="primary">Entrar</button>
-        <button type="button" id="signup-btn" class="secondary">Criar conta</button>
+        <button type="submit" class="btn btn-ink btn-block">Entrar</button>
+        <button type="button" id="signup-btn" class="btn btn-ghost btn-block">Criar conta</button>
         <button type="button" id="forgot-btn" class="link-btn forgot">Esqueci a senha</button>
       </form>
+      <footer class="rodape rodape-auth"><span class="rodape-marca">NET Kids</span><span><strong>NicoShake Labs</strong></span></footer>
     </div>
   </section>
 
   <!-- Conectar a familia -->
-  <section id="family-screen" class="screen centered-screen hidden">
-    <div class="card">
+  <section id="family-screen" class="screen auth-screen hidden">
+    <div class="auth-art" aria-hidden="true">
+      <div class="brand brand-lg"><span class="brand-mark"><svg><use href="#i-shield"/></svg></span>NET Kids</div>
+      <p class="auth-tagline">Conecte o painel à sua família.</p>
+      <div class="auth-blobs"><span></span><span></span><span></span></div>
+    </div>
+    <div class="auth-card">
       <h1>Conectar a família</h1>
       <p class="subtitle">Informe o ID da família (fornecido na configuração inicial)</p>
       <form id="family-form">
         <label for="family-id-input">ID da família</label>
         <input type="text" id="family-id-input" required placeholder="ex: familia_principal" />
         <p id="family-error" class="error"></p>
-        <button type="submit" class="primary">Conectar</button>
+        <button type="submit" class="btn btn-ink btn-block">Conectar</button>
       </form>
+      <footer class="rodape rodape-auth"><span class="rodape-marca">NET Kids</span><span><strong>NicoShake Labs</strong></span></footer>
     </div>
   </section>
 
-  <!-- Dashboard -->
-  <section id="dashboard-screen" class="screen hidden">
+  <!-- Painel -->
+  <section id="dashboard-screen" class="screen app hidden">
     <header class="topbar">
-      <h1>Painel da família</h1>
-      <div class="topbar-actions">
-        <span id="user-email-label" class="user-email"></span>
-        <button id="switch-family-btn" class="link-btn">Trocar família</button>
-        <button id="sign-out-btn" class="link-btn">Sair</button>
+      <div class="topbar-in">
+        <div class="brand"><span class="brand-mark"><svg><use href="#i-shield"/></svg></span>NET Kids</div>
+        <nav class="tabs" role="tablist" aria-label="Seções">
+          <button class="tab" data-tab="inicio" role="tab"><svg><use href="#i-home"/></svg>Início</button>
+          <button class="tab" data-tab="alertas" role="tab"><svg><use href="#i-bell"/></svg>Alertas<span class="badge hidden" data-badge="alertas"></span></button>
+          <button class="tab" data-tab="sites" role="tab"><svg><use href="#i-globe"/></svg>Sites<span class="badge hidden" data-badge="sites"></span></button>
+          <button class="tab" data-tab="ajustes" role="tab"><svg><use href="#i-gear"/></svg>Ajustes</button>
+        </nav>
+        <span id="robo-status" class="pill robo" title="Robô que aprova dispositivos e envia e-mails">Robô: -</span>
       </div>
     </header>
 
-    <!-- Filtros -->
-    <section class="filters">
-      <div class="filter">
-        <label for="f-period">Período</label>
-        <select id="f-period">
-          <option value="1">Últimas 24 h</option>
-          <option value="7" selected>Últimos 7 dias</option>
-          <option value="30">Últimos 30 dias</option>
-          <option value="90">Últimos 90 dias</option>
-          <option value="0">Tudo</option>
-        </select>
-      </div>
-      <div class="filter">
-        <label for="f-child">Filho</label>
-        <select id="f-child"><option value="">Todos</option></select>
-      </div>
-      <div class="filter">
-        <label for="f-flag">Tipo</label>
-        <select id="f-flag"><option value="">Todos</option></select>
-      </div>
-      <div class="filter">
-        <label for="f-app">App</label>
-        <select id="f-app"><option value="">Todos</option></select>
-      </div>
-      <div class="filter filter-grow">
-        <label for="f-text">Buscar no texto</label>
-        <input type="search" id="f-text" name="busca-alertas" placeholder="palavra, site, conversa…" autocomplete="off" />
-      </div>
-      <div class="filter filter-actions">
-        <button id="clear-filters-btn" class="secondary small">Limpar</button>
-        <button id="export-csv-btn" class="primary small">Exportar CSV</button>
-      </div>
-    </section>
+    <main class="content">
 
-    <!-- Resumo -->
-    <section class="summary">
-      <div class="tile"><span class="tile-label">Alertas</span><span id="s-total" class="tile-value">0</span></div>
-      <div class="tile tile-danger"><span class="tile-label">Graves</span><span id="s-graves" class="tile-value">0</span></div>
-      <div class="tile"><span class="tile-label">Hoje</span><span id="s-hoje" class="tile-value">0</span></div>
-      <div class="tile"><span class="tile-label">Último alerta</span><span id="s-ultimo" class="tile-value tile-small">-</span></div>
-    </section>
+      <!-- ============ INICIO ============ -->
+      <section class="tab-panel" data-panel="inicio">
+        <div class="hero">
+          <div>
+            <p class="eyebrow" id="h-saudacao">Olá</p>
+            <h1 class="hero-title" id="h-resumo">Tudo tranquilo por aqui.</h1>
+          </div>
+        </div>
 
-    <section class="charts">
-      <div class="panel chart-panel">
-        <h2>Alertas por dia</h2>
-        <div id="chart-days" class="bars"></div>
-      </div>
-      <div class="panel">
-        <h2>Por tipo</h2>
-        <div id="top-flags" class="toplist"></div>
-      </div>
-      <div class="panel">
-        <h2>Por app</h2>
-        <div id="top-apps" class="toplist"></div>
-      </div>
-      <div class="panel">
-        <h2>Por filho</h2>
-        <div id="top-children" class="toplist"></div>
-      </div>
-    </section>
+        <div class="stats">
+          <div class="stat stat-mint"><span class="stat-ico"><svg><use href="#i-wifi"/></svg></span><span class="stat-v" id="h-online">0</span><span class="stat-l">aparelhos online</span></div>
+          <div class="stat stat-coral"><span class="stat-ico"><svg><use href="#i-wifi-off"/></svg></span><span class="stat-v" id="h-cortados">0</span><span class="stat-l">com internet cortada</span></div>
+          <div class="stat stat-sun"><span class="stat-ico"><svg><use href="#i-alert"/></svg></span><span class="stat-v" id="h-graves">0</span><span class="stat-l">alertas graves</span></div>
+          <div class="stat stat-sky"><span class="stat-ico"><svg><use href="#i-globe"/></svg></span><span class="stat-v" id="h-risco">0</span><span class="stat-l">sites de risco</span></div>
+        </div>
 
-    <main class="dashboard-grid">
-      <section class="panel">
-        <div class="panel-head">
-          <h2>Alertas <span id="alerts-count" class="count"></span></h2>
+        <div id="requests-box" class="card card-attn hidden">
+          <div class="card-head"><h2>Aguardando aprovação</h2></div>
+          <div id="requests-list" class="list"></div>
+        </div>
+
+        <div class="section-head">
+          <h2>Aparelhos</h2>
+          <span class="muted small">Toque para cortar ou liberar a internet</span>
+        </div>
+        <div id="devices-list" class="devices"></div>
+        <p id="devices-empty" class="empty card">Nenhum aparelho enviando sinal ainda.</p>
+
+        <div class="section-head">
+          <h2>Últimos alertas</h2>
+          <button class="link-btn" data-goto="alertas">Ver todos <svg><use href="#i-arrow"/></svg></button>
+        </div>
+        <div id="h-recentes" class="card list"></div>
+      </section>
+
+      <!-- ============ ALERTAS ============ -->
+      <section class="tab-panel hidden" data-panel="alertas">
+        <div class="page-head">
+          <h1>Alertas <span id="alerts-count" class="count"></span></h1>
+          <div class="page-actions">
+            <button id="clear-filters-btn" class="btn btn-ghost btn-sm">Limpar filtros</button>
+            <button id="export-csv-btn" class="btn btn-ink btn-sm"><svg><use href="#i-down"/></svg>Exportar CSV</button>
+          </div>
+        </div>
+
+        <section class="filters card">
+          <div class="filter">
+            <label for="f-period">Período</label>
+            <select id="f-period">
+              <option value="1">Últimas 24 h</option>
+              <option value="7" selected>Últimos 7 dias</option>
+              <option value="30">Últimos 30 dias</option>
+              <option value="90">Últimos 90 dias</option>
+              <option value="0">Tudo</option>
+            </select>
+          </div>
+          <div class="filter">
+            <label for="f-child">Filho</label>
+            <select id="f-child"><option value="">Todos</option></select>
+          </div>
+          <div class="filter">
+            <label for="f-flag">Tipo</label>
+            <select id="f-flag"><option value="">Todos</option></select>
+          </div>
+          <div class="filter">
+            <label for="f-app">App</label>
+            <select id="f-app"><option value="">Todos</option></select>
+          </div>
+          <div class="filter filter-grow">
+            <label for="f-text">Buscar no texto</label>
+            <input type="search" id="f-text" name="busca-alertas" placeholder="palavra, site, conversa…" autocomplete="off" />
+          </div>
+        </section>
+
+        <section class="summary">
+          <div class="tile"><span class="tile-label">Alertas</span><span id="s-total" class="tile-value">0</span></div>
+          <div class="tile tile-danger"><span class="tile-label">Graves</span><span id="s-graves" class="tile-value">0</span></div>
+          <div class="tile"><span class="tile-label">Hoje</span><span id="s-hoje" class="tile-value">0</span></div>
+          <div class="tile"><span class="tile-label">Último</span><span id="s-ultimo" class="tile-value tile-small">-</span></div>
+        </section>
+
+        <section class="charts">
+          <div class="card chart-panel">
+            <h2>Alertas por dia</h2>
+            <div id="chart-days" class="bars"></div>
+          </div>
+          <div class="card"><h2>Por tipo</h2><div id="top-flags" class="toplist"></div></div>
+          <div class="card"><h2>Por app</h2><div id="top-apps" class="toplist"></div></div>
+          <div class="card"><h2>Por filho</h2><div id="top-children" class="toplist"></div></div>
+        </section>
+
+        <div class="section-head">
+          <h2>Lista</h2>
           <div class="seg">
             <button id="sort-recent" class="seg-btn active">Mais recentes</button>
             <button id="sort-severity" class="seg-btn">Mais graves</button>
           </div>
         </div>
-        <p id="alerts-empty" class="empty-state">Nenhum alerta neste filtro.</p>
+        <p id="alerts-empty" class="empty card">Nenhum alerta neste filtro.</p>
         <div id="alerts-list" class="alerts-list"></div>
-        <button id="more-btn" class="secondary small hidden">Mostrar mais</button>
+        <button id="more-btn" class="btn btn-ghost btn-block hidden">Mostrar mais</button>
       </section>
 
-      <div class="side-col">
-        <section class="panel">
-          <div class="panel-head">
-            <h2>Dispositivos</h2>
-            <span id="robo-status" class="robo" title="Robô que aprova dispositivos e envia e-mails">Robô: -</span>
-          </div>
-          <div id="requests-box" class="hidden">
-            <p class="hint strong">Aguardando aprovação</p>
-            <div id="requests-list" class="device-list"></div>
-          </div>
-          <div id="devices-list" class="device-list"></div>
-          <p id="devices-empty" class="empty-state">Nenhum dispositivo enviando sinal ainda.</p>
-        </section>
-
-        <section class="panel settings-panel">
-          <h2>Avisos por e-mail</h2>
-          <label for="n-email">Enviar para</label>
-          <input type="email" id="n-email" placeholder="seu@email.com" autocomplete="off" />
-          <label class="check"><input type="checkbox" id="n-grave" checked /> Alerta grave (na hora)</label>
-          <label class="check"><input type="checkbox" id="n-offline" checked /> Dispositivo sem sinal há 24 h</label>
-          <label for="n-resumo">Resumo</label>
-          <select id="n-resumo">
-            <option value="diario">Diário, às 20h</option>
-            <option value="semanal">Semanal, domingo às 20h</option>
-            <option value="nao">Não enviar</option>
+      <!-- ============ SITES ============ -->
+      <section class="tab-panel hidden" data-panel="sites">
+        <div class="page-head">
+          <h1>Sites acessados <span id="sites-count" class="count"></span></h1>
+          <select id="sites-filtro" class="select-sm">
+            <option value="risco">Só perigosos e impróprios</option>
+            <option value="todos">Todos</option>
+            <option value="bloqueados">Bloqueados</option>
           </select>
-          <button id="n-save-btn" class="primary">Salvar avisos</button>
-          <p id="n-status" class="status"></p>
-        </section>
-
-        <aside class="panel settings-panel">
-        <h2>Configuração de IA</h2>
-        <p class="hint">Provedor em uso: <strong id="current-provider">-</strong></p>
-
-        <label for="provider-select">Provedor</label>
-        <select id="provider-select">
-          <option value="local_gratis">Local (grátis, regex)</option>
-          <option value="openai">OpenAI</option>
-          <option value="gemini">Google Gemini</option>
-          <option value="anthropic">Anthropic (Claude)</option>
-        </select>
-
-        <div id="api-key-row" class="hidden">
-          <label for="api-key-input">API Key</label>
-          <input type="password" id="api-key-input" placeholder="Deixe vazio para manter a atual" autocomplete="off" />
-          <p class="hint">A chave é criptografada pelo servidor e o pedido é apagado logo depois.</p>
         </div>
 
-        <button id="save-settings-btn" class="primary">Salvar configuração</button>
-        <p id="settings-status" class="status"></p>
-        <p class="hint">Aplicado pelo robô do GitHub (alguns minutos, ou algumas horas sem o token opcional).</p>
-        </aside>
-      </div>
+        <div class="legend">
+          <span><i class="sel sel-perigoso"></i>Perigoso</span>
+          <span><i class="sel sel-improprio"></i>Impróprio</span>
+          <span><i class="sel sel-ok"></i>Seguro</span>
+          <span><i class="sel sel-nao_verificado"></i>Não verificado</span>
+        </div>
+
+        <div class="grid-2">
+          <div class="card">
+            <p id="sites-empty" class="empty">Nenhum site registrado ainda.</p>
+            <div id="sites-list" class="list"></div>
+          </div>
+          <div class="side-col">
+          <div class="card side-card">
+            <h2>Bloquear um site</h2>
+            <form id="m-form" class="inline-form">
+              <input type="text" id="m-dominio" placeholder="ex: tiktok.com" autocomplete="off" autocapitalize="off" spellcheck="false" />
+              <button type="submit" class="btn btn-cut">Bloquear</button>
+            </form>
+            <p id="m-status" class="status"></p>
+            <div id="m-lista" class="list"></div>
+            <p class="muted small">Vale para o site e os subdomínios dele. Chega aos aparelhos em até ~10 min.</p>
+          </div>
+          <div class="card side-card">
+            <h2>Bloqueio automático</h2>
+            <label class="switch"><input type="checkbox" id="b-perigosos" checked /><span class="track"></span><span>Bloquear sites perigosos <small>vírus, golpes</small></span></label>
+            <label class="switch"><input type="checkbox" id="b-improprios" /><span class="track"></span><span>Bloquear conteúdo impróprio <small>adulto</small></span></label>
+            <p id="b-status" class="status"></p>
+            <p class="muted small">A verificação de segurança roda a cada ~30 min. O bloqueio chega aos aparelhos em até ~40 min.</p>
+          </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ============ AJUSTES ============ -->
+      <section class="tab-panel hidden" data-panel="ajustes">
+        <div class="page-head"><h1>Ajustes</h1></div>
+        <div class="grid-2">
+          <section class="card form-card">
+            <h2>Avisos por e-mail</h2>
+            <label for="n-email">Enviar para</label>
+            <input type="email" id="n-email" placeholder="seu@email.com" autocomplete="off" />
+            <label class="switch"><input type="checkbox" id="n-grave" checked /><span class="track"></span><span>Alerta grave <small>na hora</small></span></label>
+            <label class="switch"><input type="checkbox" id="n-offline" checked /><span class="track"></span><span>Aparelho sem sinal <small>há 24 h</small></span></label>
+            <label for="n-resumo">Resumo</label>
+            <select id="n-resumo">
+              <option value="diario">Diário, às 20h</option>
+              <option value="semanal">Semanal, domingo às 20h</option>
+              <option value="nao">Não enviar</option>
+            </select>
+            <button id="n-save-btn" class="btn btn-ink">Salvar avisos</button>
+            <p id="n-status" class="status"></p>
+          </section>
+
+          <section class="card form-card">
+            <h2>Análise com IA</h2>
+            <p class="muted small">Provedor em uso: <strong id="current-provider">-</strong></p>
+            <label for="provider-select">Provedor</label>
+            <select id="provider-select">
+              <option value="local_gratis">Local (grátis)</option>
+              <option value="openai">OpenAI</option>
+              <option value="gemini">Google Gemini</option>
+              <option value="anthropic">Anthropic (Claude)</option>
+            </select>
+            <div id="api-key-row" class="hidden">
+              <label for="api-key-input">API Key</label>
+              <input type="password" id="api-key-input" placeholder="Deixe vazio para manter a atual" autocomplete="off" />
+              <p class="muted small">A chave é criptografada pelo servidor e o pedido é apagado logo depois.</p>
+            </div>
+            <button id="save-settings-btn" class="btn btn-ink">Salvar configuração</button>
+            <p id="settings-status" class="status"></p>
+            <p class="muted small">Aplicado pelo robô do GitHub (alguns minutos, ou algumas horas sem o token opcional).</p>
+          </section>
+
+          <section class="card form-card">
+            <h2>Conta</h2>
+            <p class="muted small">Conectado como <strong id="user-email-label"></strong></p>
+            <div class="row-btns">
+              <button id="switch-family-btn" class="btn btn-ghost"><svg><use href="#i-swap"/></svg>Trocar família</button>
+              <button id="sign-out-btn" class="btn btn-ghost btn-danger-ghost"><svg><use href="#i-out"/></svg>Sair</button>
+            </div>
+          </section>
+        </div>
+      </section>
+      <footer class="rodape"><span class="rodape-marca">NET Kids</span><span><strong>NicoShake Labs</strong></span></footer>
     </main>
+
+    <!-- Abas no celular -->
+    <nav class="tabbar" aria-label="Seções">
+      <button class="tab" data-tab="inicio"><svg><use href="#i-home"/></svg><span>Início</span></button>
+      <button class="tab" data-tab="alertas"><svg><use href="#i-bell"/></svg><span>Alertas</span><span class="badge hidden" data-badge="alertas"></span></button>
+      <button class="tab" data-tab="sites"><svg><use href="#i-globe"/></svg><span>Sites</span><span class="badge hidden" data-badge="sites"></span></button>
+      <button class="tab" data-tab="ajustes"><svg><use href="#i-gear"/></svg><span>Ajustes</span></button>
+    </nav>
   </section>
 
-  <script type="module" src="js/app.js?v=demo1"></script>
+  <div id="toast" class="toast hidden" role="status"></div>
+
+  <script type="module" src="js/app.js?v=demo2"></script>
 </body>
 </html>

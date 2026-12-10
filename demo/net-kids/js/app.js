@@ -9,7 +9,7 @@ import {
 import {
   getFirestore, connectFirestoreEmulator,
   doc, getDoc, collection, query, where, orderBy, limit, onSnapshot,
-  addDoc, serverTimestamp, updateDoc, deleteDoc, setDoc,
+  addDoc, serverTimestamp, updateDoc, deleteDoc, setDoc, arrayUnion, arrayRemove,
 } from "./demo-firebase.js";
 
 const app = initializeApp(firebaseConfig);
@@ -78,6 +78,13 @@ const el = {
   signOutBtn: document.getElementById("sign-out-btn"),
   switchFamilyBtn: document.getElementById("switch-family-btn"),
   userEmailLabel: document.getElementById("user-email-label"),
+  sitesList: document.getElementById("sites-list"),
+  sitesEmpty: document.getElementById("sites-empty"),
+  sitesCount: document.getElementById("sites-count"),
+  sitesFiltro: document.getElementById("sites-filtro"),
+  bPerigosos: document.getElementById("b-perigosos"),
+  bImproprios: document.getElementById("b-improprios"),
+  bStatus: document.getElementById("b-status"),
 };
 
 function showScreen(name) {
@@ -168,6 +175,7 @@ const GRAVIDADE = {
   risco_autolesao: 5,
   risco_encontro: 4,
   conteudo_sexual: 4,
+  site_perigoso: 4,
   site_adulto: 3,
   risco_dados_pessoais: 3,
 };
@@ -177,14 +185,15 @@ const NOMES_FLAG = {
   risco_encontro: "Encontro presencial",
   conteudo_sexual: "Conteúdo sexual",
   site_adulto: "Site adulto",
+  site_perigoso: "Site perigoso",
   risco_dados_pessoais: "Dados pessoais",
-  linguagem_ofensiva: "Linguagem ofensiva",
 };
 const NOMES_PROVEDOR = {
   local_gratis: "Local (grátis)",
   openai: "OpenAI",
   gemini: "Google Gemini",
   anthropic: "Anthropic (Claude)",
+  verificacao_sites: "Verificação de sites",
 };
 const MAX_ALERTAS = 2000;
 const PAGINA = 50;
@@ -234,6 +243,7 @@ function aplicarFiltros() {
   mostrando = PAGINA;
   renderResumo();
   renderLista();
+  renderInicio();
 }
 
 function preencherOpcoes(select, valores, rotulo = (v) => v) {
@@ -461,6 +471,10 @@ function teardownFamilySubscriptions() {
 let extras = [];
 let dispositivos = [];
 let pedidos = [];
+let controles = {};   // controls/{uid}: o que o pai pediu (liberada/cortada)
+let sites = [];
+const MAX_SITES = 300;
+let bloqueio = { dominios: [], manuais: [], permitidos: [] }; // config/bloqueio
 let roboLastRun = null;
 let roboErro = "";
 const aprovando = new Set();
@@ -473,6 +487,24 @@ function assinarDispositivos(familyId) {
   extras.push(onSnapshot(collection(db, "families", familyId, "device_requests"), (s) => {
     pedidos = s.docs.map((d) => ({ id: d.id, ...d.data() }));
     renderDispositivos();
+  }, () => {}));
+  extras.push(onSnapshot(collection(db, "families", familyId, "controls"), (s) => {
+    controles = Object.fromEntries(s.docs.map((d) => [d.id, d.data()]));
+    renderDispositivos();
+  }, () => {}));
+  extras.push(onSnapshot(query(collection(db, "families", familyId, "sites"), orderBy("ultimo", "desc"), limit(MAX_SITES)), (s) => {
+    sites = s.docs.map((d) => ({ id: d.id, ...d.data() }));
+    renderSites();
+  }, (err) => { el.sitesEmpty.classList.remove("hidden"); el.sitesEmpty.textContent = `Erro ao carregar sites: ${err.message}`; }));
+  extras.push(onSnapshot(doc(db, "families", familyId, "config", "bloqueio"), (s) => {
+    const d = s.data() ?? {};
+    bloqueio = { dominios: d.dominios ?? [], manuais: d.manuais ?? [], permitidos: d.permitidos ?? [] };
+    renderSites();
+  }, () => {}));
+  extras.push(onSnapshot(doc(db, "families", familyId, "config", "sites"), (s) => {
+    const c = s.data();
+    el.bPerigosos.checked = c?.bloquearPerigosos ?? true;
+    el.bImproprios.checked = c?.bloquearImproprios ?? false;
   }, () => {}));
   extras.push(onSnapshot(doc(db, "families", familyId, "config", "robo"), (s) => {
     const d = s.data();
@@ -494,12 +526,12 @@ function renderRobo() {
   const erro = roboErro;
   if (!roboLastRun) {
     el.roboStatus.textContent = "Robô: não instalado";
-    el.roboStatus.className = "robo off";
+    el.roboStatus.className = "pill robo off";
     return;
   }
   const min = (Date.now() - roboLastRun.getTime()) / 60000;
   el.roboStatus.textContent = erro ? "Robô: com erro" : `Robô: ${quandoRelativo(roboLastRun.toISOString())}`;
-  el.roboStatus.className = `robo ${erro || min > 20 ? "off" : "on"}`;
+  el.roboStatus.className = `pill robo ${erro || min > 20 ? "off" : "on"}`;
   el.roboStatus.title = erro ? `Último erro: ${erro}` : "Robô que aprova dispositivos e envia e-mails (roda a cada 5 min)";
 }
 
@@ -515,34 +547,241 @@ function statusDispositivo(d) {
 function renderDispositivos() {
   el.requestsBox.classList.toggle("hidden", pedidos.length === 0);
   el.requestsList.innerHTML = pedidos.map((p) => `
-    <div class="device">
-      <div class="device-info">
+    <div class="row">
+      <span class="dev-ico"><svg><use href="#i-${p.platform === "android" ? "phone" : "laptop"}"/></svg></span>
+      <div class="row-main">
         <strong>${escapeHtml(p.hostname || p.deviceId || p.id)}</strong>
-        <span class="hint">${escapeHtml(p.childId || "-")} · ${escapeHtml(p.platform || "-")}</span>
+        <span class="row-sub">${escapeHtml(p.childId || "-")} · ${escapeHtml(p.platform || "-")}</span>
       </div>
       ${p.approved || aprovando.has(p.id)
-        ? `<span class="hint">Aprovado, liberando…</span>`
-        : `<div class="device-actions">
-             <button class="mini ok" data-aprovar="${escapeHtml(p.id)}">Aprovar</button>
-             <button class="mini" data-recusar="${escapeHtml(p.id)}">Recusar</button>
+        ? `<span class="row-meta">Aprovado, liberando…</span>`
+        : `<div class="row-actions">
+             <button class="btn btn-sm btn-free" data-aprovar="${escapeHtml(p.id)}">Aprovar</button>
+             <button class="btn btn-sm btn-ghost" data-recusar="${escapeHtml(p.id)}">Recusar</button>
            </div>`}
     </div>`).join("");
 
   el.devicesEmpty.classList.toggle("hidden", dispositivos.length > 0);
+  // nao redesenha enquanto o pai digita o tempo do corte (perderia o que foi digitado)
+  const foco = document.activeElement;
+  if (foco && el.devicesList.contains(foco) && /INPUT|SELECT/.test(foco.tagName)) { redesenharDepois = true; return; }
+  redesenharDepois = false;
   el.devicesList.innerHTML = dispositivos
     .sort((a, b) => (b.lastSeen?.toMillis?.() ?? 0) - (a.lastSeen?.toMillis?.() ?? 0))
     .map((d) => {
       const st = statusDispositivo(d);
-      return `<div class="device">
-        <span class="dot ${st.cls}"></span>
-        <div class="device-info">
-          <strong>${escapeHtml(d.hostname || d.deviceId || d.id)}</strong>
-          <span class="hint">${escapeHtml(d.childId || "-")} · ${escapeHtml(d.platform || "-")} ${d.version ? "v" + escapeHtml(d.version) : ""}</span>
+      const net = estadoInternet(d);
+      const cortada = net.pedido === "cortada";
+      const volta = net.ate ? ` · volta às ${horaCurta(net.ate)} (${faltaTexto(net.ate)})` : "";
+      const chip = net.aguardando
+        ? `<span class="chip chip-wait">${escapeHtml(net.txt)}</span>`
+        : cortada
+          ? `<span class="chip chip-cut"><svg><use href="#i-wifi-off"/></svg>Internet cortada${escapeHtml(volta)}</span>`
+          : `<span class="chip chip-free"><svg><use href="#i-wifi"/></svg>Internet liberada</span>`;
+      return `<article class="dev ${cortada ? "is-cut" : ""}">
+        <div class="dev-body">
+          <div class="dev-top">
+            <span class="dev-ico"><svg><use href="#i-${d.platform === "android" ? "phone" : "laptop"}"/></svg></span>
+            <div class="dev-id">
+              <div class="dev-name">${escapeHtml(d.childId || "-")}</div>
+              <div class="dev-sub">${escapeHtml(d.hostname || d.deviceId || d.id)}${d.version ? " · v" + escapeHtml(d.version) : ""}</div>
+              <span class="online ${st.cls}"><span class="dot ${st.cls}"></span>${escapeHtml(st.txt)}</span>
+            </div>
+          </div>
+          <div class="dev-state">${chip}</div>
+          ${d.protecao && d.protecao !== "ok" ? `<div class="dev-warn"><svg><use href="#i-alert"/></svg>${escapeHtml(NOMES_PROTECAO[d.protecao] ?? d.protecao)}</div>` : ""}
+          ${cortada
+            ? `<button class="btn btn-free btn-block dev-btn" data-internet="liberada" data-uid="${escapeHtml(d.id)}"><svg><use href="#i-wifi"/></svg>Liberar internet</button>`
+            : `<button class="btn btn-cut btn-block dev-btn" data-internet="cortada" data-uid="${escapeHtml(d.id)}"><svg><use href="#i-wifi-off"/></svg>Cortar internet</button>`}
+          ${cortada ? "" : `<form class="dev-timer" data-timer="${escapeHtml(d.id)}">
+            <span class="dev-timer-l"><svg><use href="#i-clock"/></svg>Cortar por tempo</span>
+            <input type="number" name="qtd" min="1" max="999" step="1" inputmode="numeric" placeholder="30" value="${escapeHtml(tempoDigitado[d.id]?.qtd ?? "")}" aria-label="Quanto tempo" />
+            <select name="un" aria-label="Unidade">
+              <option value="min" ${tempoDigitado[d.id]?.un === "h" ? "" : "selected"}>minutos</option>
+              <option value="h" ${tempoDigitado[d.id]?.un === "h" ? "selected" : ""}>horas</option>
+            </select>
+            <button type="submit" class="btn btn-sm btn-ink">Cortar</button>
+          </form>`}
         </div>
-        <span class="device-status ${st.cls}">${escapeHtml(st.txt)}</span>
-      </div>`;
+      </article>`;
     }).join("");
+  renderInicio();
 }
+
+const NOMES_PROTECAO = {
+  vpn_desligada: "Proteção (VPN) desligada no aparelho",
+  dns_privado: "DNS privado ligado no aparelho: o registro de sites pode falhar",
+  sem_permissao_vpn: "Falta permitir a VPN no aparelho",
+};
+
+// pedido = o que o pai mandou; aplicado = o que o agente confirmou no ultimo sinal.
+// Corte com tempo (controls.ate): depois do horario conta como liberada
+// (o aparelho libera sozinho; o robo tambem marca como liberada).
+function estadoInternet(d) {
+  const c = controles[d.id] ?? {};
+  const ate = c.internet === "cortada" && c.ate ? c.ate : null;
+  const vencido = ate && new Date(ate) <= new Date();
+  const pedido = c.internet === "cortada" && !vencido ? "cortada" : "liberada";
+  const aplicado = d.internet ?? "liberada";
+  if (pedido === aplicado || vencido) return { pedido, ate: vencido ? null : ate, aguardando: false, txt: pedido === "cortada" ? "Internet cortada" : "Internet liberada" };
+  return { pedido, ate, aguardando: true, txt: pedido === "cortada" ? "Cortando… aguardando o aparelho" : "Liberando… aguardando o aparelho" };
+}
+
+let redesenharDepois = false;
+const tempoDigitado = {}; // uid -> { qtd, un }
+function horaCurta(iso) { return new Date(iso).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" }); }
+function faltaTexto(iso) {
+  const min = Math.max(1, Math.round((new Date(iso) - Date.now()) / 60000));
+  return min < 60 ? `em ${min} min` : `em ${Math.floor(min / 60)} h${min % 60 ? " " + (min % 60) + " min" : ""}`;
+}
+el.devicesList.addEventListener("input", (e) => {
+  const f = e.target.closest("[data-timer]");
+  if (f) tempoDigitado[f.dataset.timer] = { qtd: f.qtd.value, un: f.un.value };
+});
+el.devicesList.addEventListener("focusout", () => setTimeout(() => {
+  if (redesenharDepois && !el.devicesList.contains(document.activeElement)) renderDispositivos();
+}, 0));
+
+async function pedirInternet(uid, internet, ate = null, btn = null) {
+  if (btn) btn.disabled = true;
+  try {
+    await setDoc(doc(db, "families", familiaAtual, "controls", uid), {
+      internet, ate, updatedBy: auth.currentUser.uid, updatedAt: serverTimestamp(),
+    });
+    toast(internet === "liberada" ? "Pedido enviado: liberando a internet…"
+      : ate ? `Pedido enviado: internet cortada até as ${horaCurta(ate)}.` : "Pedido enviado: cortando a internet…");
+  } catch (err) {
+    if (btn) btn.disabled = false;
+    alert(`Não foi possível: ${err.message}`);
+  }
+}
+
+el.devicesList.addEventListener("submit", (e) => {
+  const f = e.target.closest("[data-timer]");
+  if (!f || !familiaAtual) return;
+  e.preventDefault();
+  const qtd = Number(f.qtd.value);
+  if (!Number.isFinite(qtd) || qtd <= 0) { f.qtd.focus(); toast("Digite quanto tempo (ex.: 30)."); return; }
+  const minutos = Math.min(qtd * (f.un.value === "h" ? 60 : 1), 7 * 24 * 60);
+  const ate = new Date(Date.now() + minutos * 60000).toISOString();
+  delete tempoDigitado[f.dataset.timer];
+  f.qtd.blur();
+  pedirInternet(f.dataset.timer, "cortada", ate, f.querySelector("button"));
+});
+
+document.addEventListener("click", async (e) => {
+  const btn = e.target.closest("[data-internet]");
+  if (!btn || !familiaAtual) return;
+  const { internet, uid } = btn.dataset;
+  pedirInternet(uid, internet, null, btn);
+});
+
+// --- sites acessados ---
+const SELOS = {
+  perigoso: { icone: "🔴", nome: "Perigoso" },
+  improprio: { icone: "🟠", nome: "Impróprio" },
+  ok: { icone: "🟢", nome: "Seguro" },
+  nao_verificado: { icone: "⚪", nome: "Não verificado" },
+};
+const ORDEM_SELO = { perigoso: 0, improprio: 1, nao_verificado: 2, ok: 3 };
+el.sitesFiltro.addEventListener("change", renderSites);
+
+function renderSites() {
+  const filtro = el.sitesFiltro.value;
+  const lista = filtro === "risco"
+    ? sites.filter((x) => x.selo === "perigoso" || x.selo === "improprio")
+    : filtro === "bloqueados"
+      ? sites.filter((x) => estaBloqueado(x.dominio || x.id))
+      : [...sites].sort((a, b) => (ORDEM_SELO[a.selo] ?? 9) - (ORDEM_SELO[b.selo] ?? 9));
+  el.sitesCount.textContent = lista.length ? `(${lista.length})` : "";
+  el.sitesEmpty.textContent = !sites.length ? "Nenhum site registrado ainda."
+    : filtro === "bloqueados" ? "Nenhum site do relatório está bloqueado." : "Nenhum site perigoso ou impróprio. 👍";
+  el.sitesEmpty.classList.toggle("hidden", lista.length > 0);
+  el.sitesList.innerHTML = lista.slice(0, 150).map((x) => {
+    const selo = SELOS[x.selo] ?? SELOS.nao_verificado;
+    const sel = SELOS[x.selo] ? x.selo : "nao_verificado";
+    const filhos = Array.isArray(x.filhos) ? x.filhos.join(", ") : "-";
+    return `<div class="row" title="${escapeHtml(selo.nome + (x.motivo ? " — " + x.motivo : ""))}">
+      <i class="sel sel-${sel}"></i>
+      <div class="row-main">
+        <strong>${escapeHtml(x.dominio || x.id)}${estaBloqueado(x.dominio || x.id) ? `<span class="chip-block">bloqueado</span>` : ""}</strong>
+        <span class="row-sub">${escapeHtml(filhos)} · ${escapeHtml(String(x.acessos ?? 0))} acesso(s)${x.motivo ? " · " + escapeHtml(x.motivo) : ""}${x.ultimo ? " · " + escapeHtml(quandoRelativo(x.ultimo)) : ""}</span>
+      </div>
+      ${botaoBloqueio(x.dominio || x.id)}
+    </div>`;
+  }).join("");
+  renderManuais();
+  renderInicio();
+}
+
+// --- bloqueio manual ---
+// Efetivo nos aparelhos = (dominios do robo + manuais) - permitidos
+function estaBloqueado(dom) {
+  return !bloqueio.permitidos.includes(dom) && (bloqueio.manuais.includes(dom) || bloqueio.dominios.includes(dom));
+}
+function botaoBloqueio(dom) {
+  return estaBloqueado(dom)
+    ? `<button class="btn btn-xs btn-ghost" data-desbloquear="${escapeHtml(dom)}">Desbloquear</button>`
+    : `<button class="btn btn-xs btn-cut" data-bloquear="${escapeHtml(dom)}">Bloquear</button>`;
+}
+function renderManuais() {
+  const lista = document.getElementById("m-lista");
+  lista.innerHTML = bloqueio.manuais.length ? bloqueio.manuais.slice().sort().map((d) => `
+    <div class="row">
+      <i class="sel sel-perigoso"></i>
+      <div class="row-main"><strong>${escapeHtml(d)}</strong><span class="row-sub">bloqueado por você</span></div>
+      <button class="btn btn-xs btn-ghost" data-desbloquear="${escapeHtml(d)}">Desbloquear</button>
+    </div>`).join("") : "";
+}
+function normalizarDominio(txt) {
+  let d = String(txt || "").trim().toLowerCase();
+  d = d.replace(/^[a-z]+:\/\//, "").split(/[/?#]/)[0].replace(/:\d+$/, "").replace(/^www\./, "").replace(/\.$/, "");
+  return /^[a-z0-9-]+(\.[a-z0-9-]+)+$/.test(d) && d.length <= 253 ? d : "";
+}
+async function mudarBloqueio(dom, bloquear) {
+  const ref = doc(db, "families", familiaAtual, "config", "bloqueio");
+  const automatico = bloqueio.dominios.includes(dom);
+  const dados = bloquear
+    ? { manuais: arrayUnion(dom), permitidos: arrayRemove(dom) }
+    // site bloqueado pelo robo: entra em "permitidos" para o pai poder liberar
+    : { manuais: arrayRemove(dom), permitidos: automatico ? arrayUnion(dom) : arrayRemove(dom) };
+  await setDoc(ref, { ...dados, updatedBy: auth.currentUser.uid, updatedAt: serverTimestamp() }, { merge: true });
+  toast(bloquear ? `${dom} bloqueado. Chega aos aparelhos em até ~10 min.` : `${dom} desbloqueado.`);
+}
+document.addEventListener("click", async (e) => {
+  const b = e.target.closest("[data-bloquear], [data-desbloquear]");
+  if (!b || !familiaAtual) return;
+  const bloquear = "bloquear" in b.dataset;
+  const dom = bloquear ? b.dataset.bloquear : b.dataset.desbloquear;
+  if (bloquear && !confirm(`Bloquear ${dom} em todos os aparelhos?`)) return;
+  b.disabled = true;
+  try { await mudarBloqueio(dom, bloquear); }
+  catch (err) { b.disabled = false; alert(`Não foi possível: ${err.message}`); }
+});
+document.getElementById("m-form").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const input = document.getElementById("m-dominio");
+  const status = document.getElementById("m-status");
+  const dom = normalizarDominio(input.value);
+  if (!dom) { status.textContent = "Digite um site válido, ex.: tiktok.com"; return; }
+  status.textContent = "Salvando…";
+  try { await mudarBloqueio(dom, true); input.value = ""; status.textContent = ""; }
+  catch (err) { status.textContent = `Erro: ${err.message}`; }
+});
+
+[el.bPerigosos, el.bImproprios].forEach((c) => c.addEventListener("change", async () => {
+  el.bStatus.textContent = "Salvando…";
+  try {
+    await setDoc(doc(db, "families", familiaAtual, "config", "sites"), {
+      bloquearPerigosos: el.bPerigosos.checked, bloquearImproprios: el.bImproprios.checked,
+      updatedBy: auth.currentUser.uid, updatedAt: serverTimestamp(),
+    });
+    el.bStatus.textContent = "Salvo. Vale nos aparelhos em até ~40 min.";
+    setTimeout(() => (el.bStatus.textContent = ""), 4000);
+  } catch (err) {
+    el.bStatus.textContent = `Erro: ${err.message}`;
+  }
+}));
 
 document.addEventListener("click", async (e) => {
   const aprovar = e.target.closest("[data-aprovar]");
@@ -554,7 +793,7 @@ document.addEventListener("click", async (e) => {
     if (aprovar) {
       aprovando.add(id); renderDispositivos();
       await updateDoc(ref, { approved: true, decidedBy: auth.currentUser.uid, decidedAt: serverTimestamp() });
-    } else if (true) {
+    } else if (confirm("Recusar este dispositivo? Ele não vai enviar alertas.")) {
       await deleteDoc(ref);
     }
   } catch (err) {
@@ -580,7 +819,71 @@ el.nSaveBtn.addEventListener("click", async () => {
 });
 
 // atualiza os "há X min" sem recarregar
-setInterval(() => { if (familiaAtual) { renderDispositivos(); renderRobo(); } }, 60000);
+setInterval(() => { if (familiaAtual) { renderDispositivos(); renderRobo(); renderSites(); } }, 60000);
+
+// --- abas ---
+const ABAS = ["inicio", "alertas", "sites", "ajustes"];
+function mostrarAba(nome) {
+  if (!ABAS.includes(nome)) nome = "inicio";
+  document.querySelectorAll(".tab-panel").forEach((p) => p.classList.toggle("hidden", p.dataset.panel !== nome));
+  document.querySelectorAll(".tab[data-tab]").forEach((t) => {
+    const ativa = t.dataset.tab === nome;
+    t.classList.toggle("active", ativa);
+    t.setAttribute("aria-selected", ativa ? "true" : "false");
+  });
+  if (location.hash !== "#" + nome) history.replaceState(null, "", "#" + nome);
+  window.scrollTo({ top: 0, behavior: "instant" });
+}
+document.addEventListener("click", (e) => {
+  const t = e.target.closest("[data-tab], [data-goto]");
+  if (t) mostrarAba(t.dataset.tab || t.dataset.goto);
+});
+window.addEventListener("hashchange", () => mostrarAba(location.hash.slice(1)));
+mostrarAba(location.hash.slice(1));
+
+// --- tela inicial ---
+function renderInicio() {
+  const h = new Date().getHours();
+  document.getElementById("h-saudacao").textContent = h >= 5 && h < 12 ? "Bom dia ☀️" : h >= 12 && h < 18 ? "Boa tarde 👋" : "Boa noite 🌙";
+
+  const online = dispositivos.filter((d) => statusDispositivo(d).cls === "on").length;
+  const cortados = dispositivos.filter((d) => estadoInternet(d).pedido === "cortada").length;
+  const graves = todosAlertas.filter((a) => gravidade(a) >= GRAVE_MIN).length;
+  const risco = sites.filter((x) => x.selo === "perigoso" || x.selo === "improprio").length;
+  document.getElementById("h-online").textContent = online;
+  document.getElementById("h-cortados").textContent = cortados;
+  document.getElementById("h-graves").textContent = graves;
+  document.getElementById("h-risco").textContent = risco;
+
+  const resumo = pedidos.length ? `${pedidos.length} aparelho(s) esperando sua aprovação.`
+    : graves ? `${graves} alerta(s) grave(s) no período. Vale dar uma olhada.`
+    : cortados ? `${cortados} aparelho(s) com a internet cortada.`
+    : dispositivos.length ? "Tudo tranquilo por aqui." : "Vamos conectar o primeiro aparelho.";
+  document.getElementById("h-resumo").textContent = resumo;
+
+  const recentes = [...todosAlertas].sort((x, y) => (y.createdAt ?? "").localeCompare(x.createdAt ?? "")).slice(0, 5);
+  document.getElementById("h-recentes").innerHTML = recentes.length ? recentes.map((a) => `
+    <div class="row">
+      <span class="sev-dot ${gravidade(a) >= GRAVE_MIN ? "grave" : ""}"></span>
+      <div class="row-main">
+        <strong>${escapeHtml(nomeFlag(a.flag))}</strong>
+        <span class="row-sub">${escapeHtml(a.childId || "-")} · ${escapeHtml(a.sourceApp || "-")} · ${escapeHtml(a.motivo ?? "")}</span>
+      </div>
+      <span class="row-meta">${a.createdAt ? escapeHtml(quandoRelativo(a.createdAt)) : ""}</span>
+    </div>`).join("") : `<p class="empty">Nenhum alerta no período. 👍</p>`;
+
+  document.querySelectorAll('[data-badge="alertas"]').forEach((b) => { b.textContent = graves; b.classList.toggle("hidden", !graves); });
+  document.querySelectorAll('[data-badge="sites"]').forEach((b) => { b.textContent = risco; b.classList.toggle("hidden", !risco); });
+}
+
+let toastTimer;
+function toast(msg) {
+  const t = document.getElementById("toast");
+  t.textContent = msg;
+  t.classList.remove("hidden");
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => t.classList.add("hidden"), 3200);
+}
 
 // --- utilidades ---
 function quandoRelativo(iso) {
